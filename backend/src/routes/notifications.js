@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../db.js";
+import { requireAuth } from "../middleware/auth.js";
+const router=Router();
+router.use(requireAuth);
+router.get("/",async(req,res,next)=>{try{const data=await prisma.notification.findMany({where:{userId:req.session.user.id},orderBy:{createdAt:"desc"},take:50});res.json({data});}catch(e){next(e);}});
+router.patch("/:id/read",async(req,res,next)=>{try{const data=await prisma.notification.updateMany({where:{id:req.params.id,userId:req.session.user.id,readAt:null},data:{readAt:new Date()}});if(!data.count)return res.status(404).json({error:"NOTIFICATION_NOT_FOUND"});res.status(204).end();}catch(e){next(e);}});
+router.post("/read-all",async(req,res,next)=>{try{const result=await prisma.notification.updateMany({where:{userId:req.session.user.id,readAt:null},data:{readAt:new Date()}});res.json({data:{updated:result.count}});}catch(e){next(e);}});
+export default router;

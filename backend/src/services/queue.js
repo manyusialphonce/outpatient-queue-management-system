@@ -17,6 +17,8 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
     const ticket = await tx.queueTicket.create({ data: { sessionId, visitId, sequence: updated.lastNumber, priority } });
     await tx.queueStatusHistory.create({ data: { ticketId: ticket.id, toState: "WAITING", actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_ISSUED", entityType: "QueueTicket", entityId: ticket.id } });
+    const doctors = await tx.doctorAssignment.findMany({ where: { departmentId: session.departmentId, active: true }, select: { userId: true } });
+    if (doctors.length) await tx.notification.createMany({ data: doctors.map(({ userId }) => ({ userId, title: "New outpatient queue ticket", message: "Ticket Q-" + String(ticket.sequence).padStart(3, "0") + " is waiting in your assigned department." })) });
     return { ticket, departmentId: session.departmentId };
   }, { isolationLevel: "Serializable" });
   publishQueueUpdate(result.departmentId,"queue:updated",{ticketId:result.ticket.id,status:result.ticket.status});
