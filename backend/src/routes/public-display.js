@@ -1,14 +1,15 @@
 import { Router } from "express";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { prisma } from "../db.js";
 const router=Router();
-router.get("/:deviceToken",async(req,res,next)=>{
+router.get("/:deviceId",async(req,res,next)=>{
  try{
-  const token=req.params.deviceToken;
+  const header=req.get("authorization")||"";
+  const token=header.startsWith("Bearer ")?header.slice(7):"";
   if(token.length<40||token.length>256)return res.status(401).json({error:"INVALID_DISPLAY_DEVICE"});
   const tokenHash=createHash("sha256").update(token).digest("hex");
-  const device=await prisma.publicDisplayDevice.findUnique({where:{tokenHash},include:{department:{select:{id:true,name:true}}}});
-  if(!device?.active)return res.status(401).json({error:"INVALID_DISPLAY_DEVICE"});
+  const device=await prisma.publicDisplayDevice.findUnique({where:{id:req.params.deviceId},include:{department:{select:{id:true,name:true}}}});
+  if(!device?.active||!timingSafeEqual(Buffer.from(device.tokenHash),Buffer.from(tokenHash)))return res.status(401).json({error:"INVALID_DISPLAY_DEVICE"});
   await prisma.publicDisplayDevice.update({where:{id:device.id},data:{lastSeenAt:new Date()}});
   const session=await prisma.queueSession.findFirst({where:{departmentId:device.departmentId,status:{in:["OPEN","PAUSED"]}},orderBy:{sessionDate:"desc"},include:{room:{select:{name:true}}}});
   if(!session)return res.json({data:{department:device.department.name,room:null,serving:[],next:[],announcements:[]}});

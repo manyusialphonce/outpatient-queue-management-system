@@ -1,17 +1,18 @@
 import { Server } from "socket.io";
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
 import { prisma } from "./db.js";
 let io;
 export function attachRealtime(server,sessionMiddleware){
- io=new Server(server,{cors:{origin:process.env.CORS_ORIGIN?.split(",")??"http://localhost:5173",credentials:true}});
+ io=new Server(server,{cors:{origin:(process.env.CORS_ORIGIN||"http://localhost:5173").split(",").map(x=>x.trim()),credentials:true}});
  io.engine.use(sessionMiddleware);
  io.use(async(socket,next)=>{
   try{
    const token=socket.handshake.auth?.displayToken;
-   if(token){
-    const tokenHash=createHash("sha256").update(String(token)).digest("hex");
-    const device=await prisma.publicDisplayDevice.findUnique({where:{tokenHash}});
-    if(!device?.active)return next(new Error("DISPLAY_DEVICE_UNAUTHORIZED"));
+   const deviceId=socket.handshake.auth?.displayDeviceId;
+   if(token&&deviceId){
+    const hash=createHash("sha256").update(String(token)).digest("hex");
+    const device=await prisma.publicDisplayDevice.findUnique({where:{id:String(deviceId)}});
+    if(!device?.active||!timingSafeEqual(Buffer.from(device.tokenHash),Buffer.from(hash)))return next(new Error("DISPLAY_DEVICE_UNAUTHORIZED"));
     socket.data.display=true;socket.data.departmentIds=[device.departmentId];return next();
    }
    const user=socket.request.session?.user;
@@ -34,6 +35,4 @@ export function attachRealtime(server,sessionMiddleware){
  });
  return io;
 }
-export function publishQueueUpdate(departmentId,event,data){
- if(io&&departmentId)io.to("oqms:department:"+departmentId).emit(event,data);
-}
+export function publishQueueUpdate(departmentId,event,data){if(io&&departmentId)io.to("oqms:department:"+departmentId).emit(event,data);}

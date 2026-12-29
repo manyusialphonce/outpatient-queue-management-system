@@ -9,6 +9,20 @@ jobs:
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: postgresql://oqms:ci-placeholder@localhost:5432/oqms
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: oqms
+          POSTGRES_PASSWORD: ci-placeholder
+          POSTGRES_DB: oqms
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U oqms -d oqms"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,6 +33,8 @@ jobs:
       - run: npx prisma validate
         working-directory: backend
       - run: npx prisma generate
+        working-directory: backend
+      - run: npx prisma migrate deploy
         working-directory: backend
       - run: npm test
         working-directory: backend
