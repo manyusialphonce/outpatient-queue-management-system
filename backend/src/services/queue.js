@@ -2,8 +2,18 @@ import { prisma } from "../db.js";
 import { publishQueueUpdate } from "../realtime.js";
 import { assertTransition, priorityFromTriage } from "./queue-policy.js";
 
+async function serializable(work, attempts = 5) {
+  for (let attempt = 0; ; attempt++) {
+    try { return await prisma.$transaction(work, { isolationLevel: "Serializable" }); }
+    catch (error) {
+      if (error?.code !== "P2034" || attempt >= attempts - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
+    }
+  }
+}
+
 export async function issueTicket({ sessionId, visitId, actorId }) {
-  const result = await prisma.$transaction(async tx => {
+  const result = await serializable(async tx => {
     const sessions = await tx.$queryRaw`SELECT id, status, "departmentId" FROM "QueueSession" WHERE id = ${sessionId} FOR UPDATE`;
     const session = sessions[0];
     if (!session || session.status !== "OPEN") throw Object.assign(new Error("QUEUE_SESSION_NOT_OPEN"), { status: 409 });
@@ -20,13 +30,13 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
     const doctors = await tx.doctorAssignment.findMany({ where: { departmentId: session.departmentId, active: true }, select: { userId: true } });
     if (doctors.length) await tx.notification.createMany({ data: doctors.map(({ userId }) => ({ userId, title: "New outpatient queue ticket", message: "Ticket Q-" + String(ticket.sequence).padStart(3, "0") + " is waiting in your assigned department." })) });
     return { ticket, departmentId: session.departmentId };
-  }, { isolationLevel: "Serializable" });
+  });
   publishQueueUpdate(result.departmentId,"queue:updated",{ticketId:result.ticket.id,status:result.ticket.status});
   return result.ticket;
 }
 
 export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason }) {
-  const result = await prisma.$transaction(async tx => {
+  const result = await serializable(async tx => {
     await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
     const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: { select: { departmentId: true } } } });
     if (!ticket) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
@@ -43,11 +53,11 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
     await tx.queueStatusHistory.create({ data: { ticketId, fromState: ticket.status, toState: nextStatus, reason, actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_STATUS_CHANGED", entityType: "QueueTicket", entityId: ticketId, metadata: { from: ticket.status, to: nextStatus, reason } } });
     return updated;
-  }, { isolationLevel: "Serializable" });
+  });
 }
 
 export async function transferTicket({ ticketId, destinationSessionId, reason, actorId }) {
-  const result = await prisma.$transaction(async tx => {
+  const result = await serializable(async tx => {
     await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
     const source = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: true } });
     if (!source) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
@@ -67,7 +77,7 @@ export async function transferTicket({ ticketId, destinationSessionId, reason, a
     ] });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_TRANSFERRED", entityType: "QueueTicket", entityId: source.id, metadata: { destinationTicketId: target.id, destinationSessionId, reason } } });
     return { source: updatedSource, destination: target, sourceDepartmentId: source.session.departmentId, destinationDepartmentId: (await tx.queueSession.findUnique({ where: { id: destinationSessionId }, select: { departmentId: true } })).departmentId };
-  }, { isolationLevel: "Serializable" });
+  });
   publishQueueUpdate(result.sourceDepartmentId,"queue:updated",{ticketId:result.source.id,status:result.source.status});
   publishQueueUpdate(result.destinationDepartmentId,"queue:updated",{ticketId:result.destination.id,status:result.destination.status});
   return {source:result.source,destination:result.destination};
