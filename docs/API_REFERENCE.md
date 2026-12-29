@@ -32,7 +32,8 @@ All endpoints use the `/api/v1` prefix. Protected routes require a server-manage
 - POST /admin/departments/:id/rooms — add consultation room.
 - GET /admin/users — list staff accounts in permitted scope.
 - POST /admin/users — create staff account; SUPER_ADMIN can create HOSPITAL_ADMIN.
-- PATCH /admin/users/:id/active — activate/deactivate account.
+- PATCH /admin/users/:id — change role or department and revoke existing sessions.
+- PATCH /admin/users/:id/active — activate/deactivate account and revoke existing sessions.
 - GET /admin/staff-shifts — list shifts.
 - POST /admin/staff-shifts — create staff shift.
 - GET /admin/announcements — list queue announcements.
@@ -48,6 +49,8 @@ All endpoints use the `/api/v1` prefix. Protected routes require a server-manage
 - PATCH /notifications/:id/read — mark own notification read.
 - POST /notifications/read-all — mark all own notifications read.
 - GET /reports/summary — date-filtered operational aggregates.
+- GET /reports/trends?days=7 — queue throughput by day.
+- GET /reports/departments — department ticket counts.
 - GET /reports/queue.csv — audited CSV export without patient identifiers.
 - GET /triage/pending — triage nurse pending visits (feature flag required).
 - POST /triage/assessments — nurse records protocol version and selected priority (feature flag required).

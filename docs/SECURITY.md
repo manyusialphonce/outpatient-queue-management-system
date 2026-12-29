@@ -1,30 +1,42 @@
-# Security, Privacy and Clinical Safety
+# Security and Privacy Baseline
 
-## Authentication
-- Argon2id password hashes; never store plaintext passwords.
-- Server-managed PostgreSQL sessions; rotate session ID after login.
-- HttpOnly, SameSite cookies, Secure in production and bounded expiry.
-- CSRF defence is required for all cookie-authenticated state-changing routes before production.
-- Login throttling, account deactivation and session revocation are required.
+## Identity and sessions
+- Passwords use Argon2id.
+- Authentication uses server-managed PostgreSQL sessions, session ID rotation on login, HttpOnly/SameSite cookies, Secure cookies in production and bounded session lifetime.
+- The API checks the current account's active status on protected requests.
+- Deactivation and role/department changes delete that user's stored sessions.
+- Login attempts are rate-limited; failed login attempts are audited without storing the submitted password or raw email.
+- Bootstrap administrator creation is one-time and refuses to overwrite an existing account.
 
-## Authorization
-- Enforce role, permission, department and resource scope on the server.
-- Never accept a role or department scope from client-supplied fields.
-- Doctors must be assigned to the ticket's department; cross-department transfer requires assignment to both departments or an authorized hospital administrator.
-- Super Admin platform access does not imply routine access to patient records.
-- Public display uses a separate high-entropy device token, stored only as a hash, and returns ticket codes/rooms only.
+## Request and access controls
+- Express Helmet security headers and explicit CORS origin allowlist.
+- Origin and Sec-Fetch-Site checks block cross-site state-changing requests as a baseline CSRF defence. This must still receive a dedicated security review and automated test coverage.
+- Zod validates request payloads and query parameters.
+- Role and department checks execute on the server; the client-supplied role is never trusted.
+- Doctor queue reads and actions are scoped to assigned departments.
+- Super Admin platform access does not grant routine patient-record access.
+- Continue route-by-route IDOR testing before production.
 
-## Patient privacy
-- Minimize collected patient information.
-- Never expose names, telephone numbers, date of birth, diagnoses or clinical observations on public displays.
-- Do not log patient data, credentials, cookies or tokens.
-- Encrypt backups and restrict access.
-- Retention, lawful basis, notices, processor contracts and cross-border transfers require hospital/controller review against Tanzania's Personal Data Protection Act, 2022 and applicable regulations.
+## Queue integrity
+- PostgreSQL row locks and a unique session/sequence constraint protect daily queue numbering.
+- Ticket state transitions are validated, locked and audited.
+- No-show, skipped, cancelled and on-hold transitions require reasons.
+- Transfers preserve source ticket history and link a destination ticket.
+- Visit department must match queue session department.
 
-## Clinical safety
-- OQMS is a queue coordination tool, not an EMR or diagnostic system.
-- Triage is disabled until an approved hospital protocol, training and escalation policy are supplied.
-- The system must never autonomously diagnose or assign clinical priority.
+## Public display
+- Device credentials are generated with cryptographic randomness.
+- Only SHA-256 token hashes are stored in PostgreSQL; the secret is returned once.
+- Public API and Socket.IO access require a valid device token and department scope.
+- Public payloads contain ticket sequence/status, room and announcements only. No patient name, phone, date of birth, diagnosis or clinical note is returned.
+- Tokens are carried in the browser URL fragment and sent as bearer credentials; revoke lost or retired devices immediately.
 
-## Release blockers
-CSRF, full RBAC/IDOR audit, tested PostgreSQL migrations, backup restore, monitoring, incident response, clinical workflow sign-off and privacy/legal review must pass before production.
+## Data protection
+- Store timestamps in UTC and display in Africa/Dar_es_Salaam.
+- Minimise patient data and redact personal/clinical information from logs.
+- Encrypt database backups and restrict operator access.
+- Never commit secrets, patient records, database dumps or unencrypted backups.
+
+The Tanzania Personal Data Protection Act, 2022 is an initial legal reference. The hospital/controller must confirm lawful basis, notices, retention, processor agreements, cross-border transfer controls, security safeguards and regulatory requirements with qualified counsel and the relevant authority before production.
+
+Do not deploy with real patient data until authentication, CSRF, full RBAC/IDOR tests, backups, monitoring, incident response, privacy review and hospital acceptance are completed.
