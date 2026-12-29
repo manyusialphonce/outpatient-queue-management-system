@@ -4,7 +4,7 @@
 - Passwords use Argon2id.
 - Authentication uses server-managed PostgreSQL sessions, session ID rotation on login, HttpOnly/SameSite cookies, Secure cookies in production and bounded session lifetime.
 - The API checks the current account's active status on protected requests.
-- Protected requests re-read the current account, role and department from PostgreSQL; deactivated accounts are denied and role/department changes take effect from the next request.
+- Protected requests re-read the current account, role and department from PostgreSQL; account deactivation and role/department changes revoke stored PostgreSQL sessions.
 - Login attempts are rate-limited; failed login attempts are audited without storing the submitted password or raw email.
 - Bootstrap administrator creation is one-time and refuses to overwrite an existing account.
 

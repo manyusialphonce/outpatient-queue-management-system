@@ -37,6 +37,10 @@ test("seeded role permissions are enforced by the API",async()=>{
   assert.equal(superUsers.status,200,"Super Admin should have PLATFORM_USERS_MANAGE");
   const receptionistAdmin=await agents.RECEPTIONIST.get("/api/v1/admin/users");
   assert.equal(receptionistAdmin.status,403);
+  const disabled=await agents.SUPER_ADMIN.patch("/api/v1/admin/users/"+users.find(user=>user.role==="RECEPTIONIST").id+"/active").send({active:false});
+  assert.equal(disabled.status,200);
+  const revoked=await agents.RECEPTIONIST.get("/api/v1/auth/me");
+  assert.equal(revoked.status,401,"deactivation should revoke the stored session");
   await Promise.all(Object.values(agents).map(agent=>agent.post("/api/v1/auth/logout")));
  }finally{
   await prisma.user.deleteMany({where:{id:{in:users.map(user=>user.id)}}});

@@ -10,7 +10,7 @@
 | Six workspace experiences | PARTIAL | Super Admin, Hospital Admin, Receptionist, Doctor, Triage Nurse and Public Display; some admin functions need richer UI and acceptance testing |
 | PostgreSQL / Prisma model | PARTIAL | Relational schema covers users, permissions, departments, patients, appointments, visits, queue, triage, staff shifts, notifications, public devices, announcements and audit |
 | Initial migration | PARTIAL | Versioned PostgreSQL migration; CI validates schema, deploys migration and seeds permissions against PostgreSQL 17 |
-| Authentication | PARTIAL | Argon2id, session ID rotation, PostgreSQL session store, login throttling, logout and active-account checks; password recovery and explicit session invalidation remain |
+| Authentication | PARTIAL | Argon2id, session ID rotation, PostgreSQL session store, login throttling, logout, active-account checks and session revocation on admin account/role changes; password recovery remains |
 | Permission catalogue | PARTIAL | Database-backed Permission/RolePermission models, seed script and route-level permission middleware; no administrative UI for editing grants yet |
 | RBAC / department scope | PARTIAL | Server permission gates, doctor department checks, public device scope and Super Admin patient-data separation; full object-level IDOR audit remains |
 | Patient registration/search | PARTIAL | Receptionist/admin endpoints, possible-duplicate detection, flagging and history-preserving admin merge UI; full IDOR and edge-case testing remains |
@@ -43,7 +43,7 @@
 3. Complete CSRF security review and automated abuse tests; the current origin/Sec-Fetch-Site guard is only a baseline.
 4. Appointment race tests, queue transfer integration tests and broader admin/API integration coverage; current suite includes queue concurrency, permission boundaries and duplicate merge tests.
 5. Playwright tests for all six workspaces and critical patient/queue journeys.
-6. Password reset/account recovery and explicit session invalidation when roles/accounts change.
+6. Password reset/account recovery.
 7. Administrative UI for reviewing and editing role-permission grants.
 8. PDF reporting and fuller analytics if required by the hospital.
 9. Backup/restore drill, monitoring, alerting, incident response and retention runbooks in the target environment.
