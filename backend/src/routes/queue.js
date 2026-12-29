@@ -1,14 +1,14 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
-import { allowRoles, requireAuth } from "../middleware/auth.js";
+import { allowRoles, requireAuth, requirePermission } from "../middleware/auth.js";
 import { changeTicketStatus, issueTicket, transferTicket } from "../services/queue.js";
 import { tanzaniaDayKey } from "../utils/time.js";
 
 const router = Router();
 router.use(requireAuth);
 
-router.post("/sessions", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) => {
+router.post("/sessions", allowRoles("HOSPITAL_ADMIN"), requirePermission("QUEUE_SESSIONS_MANAGE"), async (req, res, next) => {
   try {
     const input = z.object({ departmentId: z.string().min(1), roomId: z.preprocess(value => value === "" ? undefined : value, z.string().min(1).optional()) }).parse(req.body);
     const department = await prisma.department.findFirst({ where: { id: input.departmentId, active: true } });
@@ -25,7 +25,7 @@ router.post("/sessions", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) =>
   } catch (error) { next(error); }
 });
 
-router.get("/sessions", allowRoles("RECEPTIONIST", "DOCTOR", "HOSPITAL_ADMIN"), async (req, res, next) => {
+router.get("/sessions", allowRoles("RECEPTIONIST", "DOCTOR", "HOSPITAL_ADMIN"), requirePermission("QUEUE_SESSIONS_READ"), async (req, res, next) => {
   try {
     const departmentId = z.string().min(1).optional().parse(req.query.departmentId);
     const user = req.session.user;
@@ -43,7 +43,7 @@ router.get("/sessions", allowRoles("RECEPTIONIST", "DOCTOR", "HOSPITAL_ADMIN"), 
   } catch (error) { next(error); }
 });
 
-router.patch("/sessions/:sessionId", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) => {
+router.patch("/sessions/:sessionId", allowRoles("HOSPITAL_ADMIN"), requirePermission("QUEUE_SESSIONS_MANAGE"), async (req, res, next) => {
   try {
     const { status } = z.object({ status: z.enum(["OPEN", "PAUSED", "CLOSED"]) }).parse(req.body);
     const updated = await prisma.$transaction(async tx => {
@@ -60,7 +60,7 @@ router.patch("/sessions/:sessionId", allowRoles("HOSPITAL_ADMIN"), async (req, r
   } catch (error) { next(error); }
 });
 
-router.post("/tickets", allowRoles("RECEPTIONIST", "HOSPITAL_ADMIN"), async (req, res, next) => {
+router.post("/tickets", allowRoles("RECEPTIONIST", "HOSPITAL_ADMIN"), requirePermission("QUEUE_TICKETS_ISSUE"), async (req, res, next) => {
   try {
     const input = z.object({ sessionId: z.string().min(1), visitId: z.string().min(1) }).parse(req.body);
     const ticket = await issueTicket({ ...input, actorId: req.session.user.id });
@@ -68,7 +68,7 @@ router.post("/tickets", allowRoles("RECEPTIONIST", "HOSPITAL_ADMIN"), async (req
   } catch (error) { next(error); }
 });
 
-router.get("/sessions/:sessionId/tickets", allowRoles("RECEPTIONIST", "DOCTOR", "HOSPITAL_ADMIN"), async (req, res, next) => {
+router.get("/sessions/:sessionId/tickets", allowRoles("RECEPTIONIST", "DOCTOR", "HOSPITAL_ADMIN"), requirePermission("QUEUE_TICKETS_READ"), async (req, res, next) => {
   try {
     const session = await prisma.queueSession.findUnique({ where: { id: req.params.sessionId } });
     if (!session) return res.status(404).json({ error: "SESSION_NOT_FOUND" });
@@ -84,7 +84,7 @@ router.get("/sessions/:sessionId/tickets", allowRoles("RECEPTIONIST", "DOCTOR", 
   } catch (error) { next(error); }
 });
 
-router.patch("/tickets/:ticketId/status", allowRoles("DOCTOR", "HOSPITAL_ADMIN"), async (req, res, next) => {
+router.patch("/tickets/:ticketId/status", allowRoles("DOCTOR", "HOSPITAL_ADMIN"), requirePermission("QUEUE_TICKETS_ACT"), async (req, res, next) => {
   try {
     const input = z.object({
       status: z.enum(["CALLED", "IN_PROGRESS", "PAUSED", "COMPLETED", "NO_SHOW", "RECALLED", "SKIPPED", "WAITING", "CANCELLED", "ON_HOLD"]),
@@ -101,7 +101,7 @@ router.patch("/tickets/:ticketId/status", allowRoles("DOCTOR", "HOSPITAL_ADMIN")
   } catch (error) { next(error); }
 });
 
-router.post("/tickets/:ticketId/transfer", allowRoles("DOCTOR", "HOSPITAL_ADMIN"), async (req, res, next) => {
+router.post("/tickets/:ticketId/transfer", allowRoles("DOCTOR", "HOSPITAL_ADMIN"), requirePermission("QUEUE_TICKETS_TRANSFER"), async (req, res, next) => {
   try {
     const input = z.object({ destinationSessionId: z.string().min(1), reason: z.string().trim().min(3).max(500) }).parse(req.body);
     const source = await prisma.queueTicket.findUnique({ where: { id: req.params.ticketId }, include: { session: true } });

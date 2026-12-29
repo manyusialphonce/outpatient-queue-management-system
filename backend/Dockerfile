@@ -7,4 +7,4 @@ RUN DATABASE_URL=postgresql://oqms:build-placeholder@localhost:5432/oqms npx pri
 COPY backend/src ./src
 COPY backend/scripts ./scripts
 EXPOSE 4000
-CMD ["sh","-c","npx prisma migrate deploy && node src/server.js"]
+CMD ["sh","-c","npx prisma migrate deploy && npm run permissions:seed && node src/server.js"]

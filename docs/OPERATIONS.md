@@ -78,8 +78,9 @@ For a new database:
 2. Run `npx prisma validate`.
 3. Run `npx prisma generate`.
 4. Run `npx prisma migrate deploy`.
-5. Provision the initial administrator.
-6. Verify `GET /api/v1/health`.
+5. Run `npm run permissions:seed` to initialise the role-permission catalogue.
+6. Provision the initial administrator.
+7. Verify `GET /api/v1/health`.
 
 Do not use `prisma db push` as a production migration strategy.
 

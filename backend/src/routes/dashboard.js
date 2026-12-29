@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
-import { requireAuth } from "../middleware/auth.js";
+import { requireAuth, requirePermission } from "../middleware/auth.js";
 import { tanzaniaDayRange } from "../utils/time.js";
 const router = Router();
 router.use(requireAuth);
@@ -46,7 +46,7 @@ router.get("/summary", async (req,res,next) => {
   return res.status(403).json({error:"WORKSPACE_NOT_AVAILABLE"});
  }catch(error){next(error);}
 });
-router.get("/activity",async(req,res,next)=>{
+router.get("/activity",requirePermission("AUDIT_READ"),async(req,res,next)=>{
  try{
   if(!["HOSPITAL_ADMIN","SUPER_ADMIN"].includes(req.session.user.role))return res.status(403).json({error:"FORBIDDEN"});
   const data=await prisma.auditLog.findMany({take:30,orderBy:{createdAt:"desc"},select:{id:true,action:true,entityType:true,createdAt:true,actor:{select:{fullName:true,role:true}}}});

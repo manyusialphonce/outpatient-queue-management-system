@@ -45,6 +45,24 @@ enum TriagePriority {
   EMERGENCY
 }
 
+model Permission {
+  id String @id @default(cuid())
+  code String @unique
+  description String
+  rolePermissions RolePermission[]
+  createdAt DateTime @default(now())
+}
+
+model RolePermission {
+  id String @id @default(cuid())
+  role UserRole
+  permissionId String
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@unique([role, permissionId])
+  @@index([role])
+}
+
 model User {
   id String @id @default(cuid())
   email String @unique

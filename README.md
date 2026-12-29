@@ -67,6 +67,7 @@ npm install
 npx prisma validate
 npx prisma generate
 npx prisma migrate deploy
+npm run permissions:seed
 npm run admin:create
 npm run dev
 ```

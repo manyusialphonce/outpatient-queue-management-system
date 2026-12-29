@@ -1,9 +1,9 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
-import { requireAuth, allowRoles } from "../middleware/auth.js";
+import { requireAuth, allowRoles, requirePermission } from "../middleware/auth.js";
 const router=Router();
-router.use(requireAuth,allowRoles("TRIAGE_NURSE"));
+router.use(requireAuth,allowRoles("TRIAGE_NURSE"),requirePermission("TRIAGE_ASSESS"));
 function enabled(req,res,next){if(process.env.TRIAGE_ENABLED!=="true")return res.status(403).json({error:"TRIAGE_FEATURE_DISABLED"});if(!req.session.user.departmentId)return res.status(403).json({error:"NURSE_DEPARTMENT_REQUIRED"});next();}
 router.use(enabled);
 router.get("/pending",async(req,res,next)=>{try{const data=await prisma.patientVisit.findMany({where:{triage:null,tickets:{none:{}},departmentId:req.session.user.departmentId},orderBy:{visitDate:"asc"},take:50,select:{id:true,visitDate:true,reason:true,patient:{select:{patientNo:true,fullName:true}}}});res.json({data});}catch(e){next(e);}});

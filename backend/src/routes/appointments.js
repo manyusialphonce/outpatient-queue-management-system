@@ -1,12 +1,12 @@
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
-import { allowRoles, requireAuth } from "../middleware/auth.js";
+import { allowRoles, requireAuth, requirePermission } from "../middleware/auth.js";
 
 const router = Router();
 router.use(requireAuth, allowRoles("RECEPTIONIST", "HOSPITAL_ADMIN"));
 
-router.post("/", async (req, res, next) => {
+router.post("/", requirePermission("APPOINTMENTS_WRITE"), async (req, res, next) => {
   try {
     const input = z.object({
       patientId: z.string().min(1),
@@ -25,7 +25,7 @@ router.post("/", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.get("/", async (req, res, next) => {
+router.get("/", requirePermission("APPOINTMENTS_READ"), async (req, res, next) => {
   try {
     const departmentId = z.string().min(1).optional().parse(req.query.departmentId);
     const where = { ...(departmentId ? { departmentId } : {}), status: { in: ["SCHEDULED", "ARRIVED"] } };
@@ -37,7 +37,7 @@ router.get("/", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post("/:appointmentId/check-in", async (req, res, next) => {
+router.post("/:appointmentId/check-in", requirePermission("APPOINTMENTS_WRITE"), async (req, res, next) => {
   try {
     const visit = await prisma.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Appointment" WHERE id = ${req.params.appointmentId} FOR UPDATE`;
@@ -59,7 +59,7 @@ router.post("/:appointmentId/check-in", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.post("/walk-in/visits", async (req, res, next) => {
+router.post("/walk-in/visits", requirePermission("APPOINTMENTS_WRITE"), async (req, res, next) => {
   try {
     const input = z.object({ patientId: z.string().min(1), departmentId: z.string().min(1), reason: z.string().trim().max(500).optional() }).parse(req.body);
     const patient = await prisma.patient.findUnique({ where: { id: input.patientId }, select: { id: true } });
@@ -72,7 +72,7 @@ router.post("/walk-in/visits", async (req, res, next) => {
   } catch (error) { next(error); }
 });
 
-router.patch("/:appointmentId/status",async(req,res,next)=>{
+router.patch("/:appointmentId/status",requirePermission("APPOINTMENTS_WRITE"),async(req,res,next)=>{
  try{
   const {status,reason}=z.object({status:z.enum(["CANCELLED","NO_SHOW"]),reason:z.string().trim().min(3).max(500)}).parse(req.body);
   const data=await prisma.$transaction(async tx=>{

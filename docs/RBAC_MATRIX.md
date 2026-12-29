@@ -1,6 +1,6 @@
 # Role-Based Access Control Matrix
 
-All permissions are enforced by the backend. UI navigation is presentation only and is never an authorization boundary.
+All permissions are enforced by the backend through the seeded Permission and RolePermission catalogue plus route-level role and department scope. UI navigation is presentation only and is never an authorization boundary.
 
 | Capability | Super Admin | Hospital Admin | Receptionist | Doctor | Triage Nurse | Public Display |
 |---|---:|---:|---:|---:|---:|---:|
