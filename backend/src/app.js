@@ -14,6 +14,7 @@ import publicDisplayRouter from "./routes/public-display.js";
 import adminRouter from "./routes/admin.js";
 import triageRouter from "./routes/triage.js";
 import reportsRouter from "./routes/reports.js";
+import notificationsRouter from "./routes/notifications.js";
 if(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)throw new Error("SESSION_SECRET must be configured with at least 32 characters");
 if(!process.env.DATABASE_URL)throw new Error("DATABASE_URL must be configured");
 const PgSession=connectPgSimple(session);
@@ -38,6 +39,7 @@ app.use("/api/v1/public-display",publicDisplayRouter);
 app.use("/api/v1/admin",adminRouter);
 app.use("/api/v1/triage",triageRouter);
 app.use("/api/v1/reports",reportsRouter);
+app.use("/api/v1/notifications",notificationsRouter);
 app.use((_req,res)=>res.status(404).json({error:"NOT_FOUND"}));
 app.use((error,_req,res,_next)=>{
  if(error?.name==="ZodError")return res.status(400).json({error:"VALIDATION_ERROR",details:error.issues});
