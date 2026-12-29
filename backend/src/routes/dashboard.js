@@ -13,7 +13,7 @@ router.get("/summary", async (req,res,next) => {
   }
   if(user.role==="HOSPITAL_ADMIN"){
    const [registeredPatients,visitsToday,appointmentsToday,waiting,activeSessions,departments,completedToday]=await Promise.all([
-    prisma.patient.count(),prisma.patientVisit.count({where:{visitDate:{gte:start,lt:end}}}),prisma.appointment.count({where:{scheduledAt:{gte:start,lt:end}}}),
+    prisma.patient.count({where:{active:true}}),prisma.patientVisit.count({where:{visitDate:{gte:start,lt:end}}}),prisma.appointment.count({where:{scheduledAt:{gte:start,lt:end}}}),
     prisma.queueTicket.count({where:{status:"WAITING",session:{sessionDate:{gte:start,lt:end}}}}),prisma.queueSession.count({where:{status:{in:["OPEN","PAUSED"]}}}),
     prisma.department.count({where:{active:true}}),prisma.queueTicket.count({where:{status:"COMPLETED",completedAt:{gte:start,lt:end}}})
    ]);
