@@ -96,7 +96,7 @@ Open the Vite URL shown in the terminal. Vite proxies `/api` and `/socket.io` to
 
 GitHub Actions validates Prisma, generates the client, deploys the initial migration to a temporary PostgreSQL 17 service, runs backend tests and builds the frontend.
 
-See [Implementation status](docs/IMPLEMENTATION_STATUS.md), [Architecture](docs/ARCHITECTURE.md), [API reference](docs/API_REFERENCE.md), [Security](docs/SECURITY.md) and [Operations](docs/OPERATIONS.md).
+See [Implementation status](docs/IMPLEMENTATION_STATUS.md), [Architecture](docs/ARCHITECTURE.md), [API reference](docs/API_REFERENCE.md), [Security](docs/SECURITY.md), [RBAC matrix](docs/RBAC_MATRIX.md), [Acceptance test plan](docs/ACCEPTANCE_TESTS.md) and [Operations](docs/OPERATIONS.md).
 
 ## Release warning
 

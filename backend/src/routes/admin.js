@@ -22,4 +22,17 @@ router.post("/announcements",allowRoles("HOSPITAL_ADMIN"),async(req,res,next)=>{
 router.get("/display-devices",allowRoles("HOSPITAL_ADMIN"),async(_req,res,next)=>{try{const data=await prisma.publicDisplayDevice.findMany({orderBy:{createdAt:"desc"},select:{id:true,name:true,departmentId:true,active:true,lastSeenAt:true,createdAt:true}});res.json({data});}catch(e){next(e);}});
 router.patch("/display-devices/:id/active",allowRoles("HOSPITAL_ADMIN"),async(req,res,next)=>{try{const {active}=z.object({active:z.boolean()}).parse(req.body);const data=await prisma.publicDisplayDevice.update({where:{id:req.params.id},data:{active},select:{id:true,name:true,active:true}});await prisma.auditLog.create({data:{actorId:req.session.user.id,action:active?"DISPLAY_DEVICE_ACTIVATED":"DISPLAY_DEVICE_REVOKED",entityType:"PublicDisplayDevice",entityId:data.id}});res.json({data});}catch(e){next(e);}});
 
+router.patch("/users/:id",async(req,res,next)=>{try{
+ if(req.params.id===req.session.user.id)return res.status(400).json({error:"CANNOT_MODIFY_CURRENT_ACCOUNT"});
+ const input=z.object({role:z.enum(["RECEPTIONIST","DOCTOR","HOSPITAL_ADMIN","TRIAGE_NURSE"]).optional(),departmentId:z.preprocess(v=>v===""?undefined:v,z.string().min(1).optional())}).refine(x=>Object.keys(x).length>0).parse(req.body);
+ const target=await prisma.user.findUnique({where:{id:req.params.id}});
+ if(!target)return res.status(404).json({error:"USER_NOT_FOUND"});
+ if(req.session.user.role==="HOSPITAL_ADMIN"&&(target.role==="SUPER_ADMIN"||input.role==="HOSPITAL_ADMIN"))return res.status(403).json({error:"FORBIDDEN"});
+ if(input.departmentId&&!await prisma.department.findFirst({where:{id:input.departmentId,active:true}}))return res.status(404).json({error:"DEPARTMENT_NOT_FOUND"});
+ const data=await prisma.user.update({where:{id:target.id},data:input,select:{id:true,email:true,fullName:true,role:true,active:true,departmentId:true}});
+ await prisma.doctorAssignment.deleteMany({where:{userId:data.id}});
+ if(data.role==="DOCTOR"&&data.departmentId)await prisma.doctorAssignment.create({data:{userId:data.id,departmentId:data.departmentId}});
+ await prisma.auditLog.create({data:{actorId:req.session.user.id,action:"USER_ROLE_OR_DEPARTMENT_UPDATED",entityType:"User",entityId:data.id}});
+ res.json({data});
+ }catch(e){next(e);}});
 export default router;
