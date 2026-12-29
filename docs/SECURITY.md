@@ -8,6 +8,12 @@
 - Login attempts are rate-limited; failed login attempts are audited without storing the submitted password or raw email.
 - Bootstrap administrator creation is one-time and refuses to overwrite an existing account.
 
+## Permission catalogue
+- Permission and RolePermission records are stored separately from user roles.
+- A deployment seed script creates the initial role-to-permission grants.
+- Permission middleware checks grants in PostgreSQL in addition to role and department scope.
+- User roles and departments are reloaded from the database on protected requests; deactivated accounts are denied.
+
 ## Request and access controls
 - Express Helmet security headers and explicit CORS origin allowlist.
 - Origin and Sec-Fetch-Site checks block cross-site state-changing requests as a baseline CSRF defence. This must still receive a dedicated security review and automated test coverage.

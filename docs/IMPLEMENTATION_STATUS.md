@@ -9,9 +9,10 @@
 | React/Vite application | PARTIAL | Authenticated role-based app, responsive layout and separate workspace navigation |
 | Six workspace experiences | PARTIAL | Super Admin, Hospital Admin, Receptionist, Doctor, Triage Nurse and Public Display entry experiences; some admin functions still need richer UI |
 | PostgreSQL / Prisma model | PARTIAL | Relational schema covers users, departments, patients, appointments, visits, queue, triage, staff shifts, notifications, public devices, announcements and audit |
-| Initial migration | PARTIAL | Versioned PostgreSQL migration; CI validates schema and deploys migration to temporary PostgreSQL |
+| Initial migration | PARTIAL | Versioned PostgreSQL migration; CI validates schema, deploys migration and seeds role permissions against temporary PostgreSQL |
 | Authentication | PARTIAL | Argon2id, session ID rotation, PostgreSQL session store, login throttling, logout and active-account verification |
-| RBAC / department scope | PARTIAL | Server role gates, doctor department checks and public device scope; full permission matrix and object-level IDOR audit remain |
+| Permission catalogue | PARTIAL | Database-backed Permission/RolePermission models, role grant seed script and route-level permission middleware; full object-level authorisation tests remain |
+| RBAC / department scope | PARTIAL | Server permission gates, doctor department checks and public device scope; full object-level IDOR audit remains |
 | Patient registration/search | PARTIAL | Receptionist/admin endpoints and UI; duplicate review/merge and E2E tests remain |
 | Appointment workflow | PARTIAL | Create/list, locked arrival confirmation, linked visit, cancellation/no-show endpoint and UI |
 | Walk-in workflow | PARTIAL | Department-bound walk-in visit and queue ticket issue UI |
