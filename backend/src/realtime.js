@@ -17,6 +17,9 @@ export function attachRealtime(server,sessionMiddleware){
    }
    const user=socket.request.session?.user;
    if(!user?.active)return next(new Error("AUTHENTICATION_REQUIRED"));
+   const permissionCode=user.role==="TRIAGE_NURSE"?"TRIAGE_ASSESS":"QUEUE_TICKETS_READ";
+   const grant=await prisma.rolePermission.findFirst({where:{role:user.role,permission:{code:permissionCode}},select:{id:true}});
+   if(!grant)return next(new Error("PERMISSION_REQUIRED"));
    socket.data.user=user;
    if(user.role==="DOCTOR"){
     const assignments=await prisma.doctorAssignment.findMany({where:{userId:user.id,active:true},select:{departmentId:true}});
