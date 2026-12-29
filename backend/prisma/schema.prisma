@@ -1,173 +1,249 @@
 generator client {
   provider = "prisma-client-js"
 }
-
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
 
-enum UserRole {
-  RECEPTIONIST
-  DOCTOR
-  HOSPITAL_ADMIN
-  SUPER_ADMIN
-  TRIAGE_NURSE
-}
-
-enum TicketStatus {
-  WAITING
-  CALLED
-  IN_PROGRESS
-  PAUSED
-  COMPLETED
-  NO_SHOW
-  RECALLED
-  SKIPPED
-  CANCELLED
-  TRANSFERRED
-  ON_HOLD
-}
-
-enum SessionStatus {
-  OPEN
-  PAUSED
-  CLOSED
-}
+enum UserRole { RECEPTIONIST DOCTOR HOSPITAL_ADMIN SUPER_ADMIN TRIAGE_NURSE }
+enum TicketStatus { WAITING CALLED IN_PROGRESS PAUSED COMPLETED NO_SHOW RECALLED SKIPPED CANCELLED TRANSFERRED ON_HOLD }
+enum SessionStatus { OPEN PAUSED CLOSED }
+enum AppointmentStatus { SCHEDULED ARRIVED CANCELLED COMPLETED NO_SHOW }
+enum TriagePriority { ROUTINE URGENT VERY_URGENT EMERGENCY }
 
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
+  id String @id @default(cuid())
+  email String @unique
   passwordHash String
-  fullName     String
-  role         UserRole
-  active       Boolean    @default(true)
+  fullName String
+  role UserRole
+  active Boolean @default(true)
   departmentId String?
-  department   Department? @relation(fields: [departmentId], references: [id])
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  assignments  DoctorAssignment[]
-  auditLogs    AuditLog[]
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  assignments DoctorAssignment[]
+  shifts StaffShift[]
+  triageAssessments TriageAssessment[]
+  notifications Notification[]
+  auditLogs AuditLog[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([role, active])
+  @@index([departmentId, active])
 }
 
 model Patient {
-  id          String        @id @default(cuid())
-  patientNo   String        @unique
-  fullName    String
+  id String @id @default(cuid())
+  patientNo String @unique
+  fullName String
   dateOfBirth DateTime?
-  sex         String?
-  phone       String?
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  visits      PatientVisit[]
-}
-
-model PatientVisit {
-  id            String       @id @default(cuid())
-  patientId     String
-  patient       Patient      @relation(fields: [patientId], references: [id])
-  visitDate     DateTime     @default(now())
-  reason        String?
-  appointmentId String?      @unique
-  tickets       QueueTicket[]
-  createdAt     DateTime     @default(now())
+  sex String?
+  phone String?
+  appointments Appointment[]
+  visits PatientVisit[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([fullName])
+  @@index([phone])
 }
 
 model Appointment {
-  id          String   @id @default(cuid())
-  patientId   String
-  patient     Patient  @relation(fields: [patientId], references: [id])
+  id String @id @default(cuid())
+  patientId String
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
   departmentId String
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   scheduledAt DateTime
-  status      String   @default("SCHEDULED")
-  createdAt   DateTime @default(now())
+  status AppointmentStatus @default(SCHEDULED)
+  visits PatientVisit[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@index([departmentId, scheduledAt, status])
+  @@index([patientId, scheduledAt])
+}
+
+model PatientVisit {
+  id String @id @default(cuid())
+  patientId String
+  patient Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  appointmentId String? @unique
+  appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
+  visitDate DateTime @default(now())
+  reason String?
+  tickets QueueTicket[]
+  triage TriageAssessment?
+  createdAt DateTime @default(now())
+  @@index([patientId, visitDate])
 }
 
 model Department {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  active    Boolean  @default(true)
-  users     User[]
-  sessions  QueueSession[]
+  id String @id @default(cuid())
+  name String @unique
+  code String? @unique
+  active Boolean @default(true)
+  users User[]
+  assignments DoctorAssignment[]
+  appointments Appointment[]
+  rooms ConsultationRoom[]
+  sessions QueueSession[]
+  shifts StaffShift[]
+  displayDevices PublicDisplayDevice[]
+  announcements Announcement[]
+  triageAssessments TriageAssessment[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model ConsultationRoom {
-  id           String     @id @default(cuid())
-  name         String
+  id String @id @default(cuid())
+  name String
   departmentId String
-  active       Boolean    @default(true)
-  sessions     QueueSession[]
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  active Boolean @default(true)
+  sessions QueueSession[]
+  @@unique([departmentId, name])
 }
 
 model QueueSession {
-  id           String        @id @default(cuid())
+  id String @id @default(cuid())
   departmentId String
-  department   Department    @relation(fields: [departmentId], references: [id])
-  roomId       String?
-  room         ConsultationRoom? @relation(fields: [roomId], references: [id])
-  sessionDate  DateTime      @default(now())
-  status       SessionStatus @default(OPEN)
-  lastNumber   Int           @default(0)
-  tickets      QueueTicket[]
-  createdAt    DateTime      @default(now())
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  roomId String?
+  room ConsultationRoom? @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  sessionDate DateTime @default(now())
+  status SessionStatus @default(OPEN)
+  lastNumber Int @default(0)
+  tickets QueueTicket[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
   @@index([departmentId, sessionDate, status])
 }
 
 model QueueTicket {
-  id             String       @id @default(cuid())
-  sessionId      String
-  session        QueueSession @relation(fields: [sessionId], references: [id])
-  visitId        String
-  visit          PatientVisit @relation(fields: [visitId], references: [id])
-  sequence       Int
-  status         TicketStatus @default(WAITING)
-  priority       Int          @default(0)
-  calledAt       DateTime?
-  startedAt      DateTime?
-  completedAt    DateTime?
+  id String @id @default(cuid())
+  sessionId String
+  session QueueSession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  visitId String
+  visit PatientVisit @relation(fields: [visitId], references: [id], onDelete: Restrict)
+  sequence Int
+  status TicketStatus @default(WAITING)
+  priority Int @default(0)
+  calledAt DateTime?
+  startedAt DateTime?
+  completedAt DateTime?
   transferFromId String?
+  transferFrom QueueTicket? @relation("TicketTransfers", fields: [transferFromId], references: [id], onDelete: SetNull)
+  transferredTo QueueTicket[] @relation("TicketTransfers")
   transferReason String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-  history        QueueStatusHistory[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  history QueueStatusHistory[]
   @@unique([sessionId, sequence])
   @@index([sessionId, status, priority, sequence])
+  @@index([visitId])
 }
 
 model QueueStatusHistory {
-  id        String       @id @default(cuid())
-  ticketId  String
-  ticket    QueueTicket  @relation(fields: [ticketId], references: [id])
+  id String @id @default(cuid())
+  ticketId String
+  ticket QueueTicket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   fromState TicketStatus?
-  toState   TicketStatus
-  reason    String?
-  actorId   String?
-  createdAt DateTime     @default(now())
+  toState TicketStatus
+  reason String?
+  actorId String?
+  createdAt DateTime @default(now())
+  @@index([ticketId, createdAt])
 }
 
 model DoctorAssignment {
-  id           String     @id @default(cuid())
-  userId       String
-  user         User       @relation(fields: [userId], references: [id])
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   departmentId String
-  active       Boolean    @default(true)
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  active Boolean @default(true)
   @@unique([userId, departmentId])
+  @@index([departmentId, active])
+}
+
+model TriageAssessment {
+  id String @id @default(cuid())
+  visitId String @unique
+  visit PatientVisit @relation(fields: [visitId], references: [id], onDelete: Cascade)
+  departmentId String
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  nurseId String
+  nurse User @relation(fields: [nurseId], references: [id], onDelete: Restrict)
+  priority TriagePriority
+  protocolVersion String
+  observations String?
+  assessedAt DateTime @default(now())
+  @@index([departmentId, priority, assessedAt])
+}
+
+model StaffShift {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId String
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  startsAt DateTime
+  endsAt DateTime
+  active Boolean @default(true)
+  @@index([departmentId, startsAt, endsAt])
+}
+
+model Notification {
+  id String @id @default(cuid())
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title String
+  message String
+  readAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([userId, readAt, createdAt])
+}
+
+model PublicDisplayDevice {
+  id String @id @default(cuid())
+  name String
+  tokenHash String @unique
+  departmentId String
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  active Boolean @default(true)
+  lastSeenAt DateTime?
+  createdAt DateTime @default(now())
+  @@index([departmentId, active])
+}
+
+model Announcement {
+  id String @id @default(cuid())
+  departmentId String?
+  department Department? @relation(fields: [departmentId], references: [id], onDelete: Cascade)
+  messageEn String
+  messageSw String
+  startsAt DateTime @default(now())
+  endsAt DateTime?
+  active Boolean @default(true)
+  createdAt DateTime @default(now())
+  @@index([active, startsAt, endsAt])
 }
 
 model AuditLog {
-  id         String   @id @default(cuid())
-  actorId    String?
-  actor      User?    @relation(fields: [actorId], references: [id])
-  action     String
+  id String @id @default(cuid())
+  actorId String?
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action String
   entityType String
-  entityId   String?
-  metadata   Json?
-  createdAt  DateTime @default(now())
+  entityId String?
+  metadata Json?
+  createdAt DateTime @default(now())
   @@index([entityType, entityId, createdAt])
+  @@index([actorId, createdAt])
 }
 
 model SystemSetting {
-  key       String   @id
-  value     Json
+  key String @id
+  value Json
   updatedAt DateTime @updatedAt
 }

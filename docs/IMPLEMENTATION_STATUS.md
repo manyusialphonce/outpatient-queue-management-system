@@ -1,37 +1,25 @@
 # Implementation Status — OQMS v1.0.0
 
-**Status:** Development foundation in progress. Not production-ready.
+**Release state: IN DEVELOPMENT — NOT APPROVED FOR CLINICAL PRODUCTION.**
 
-| Area | Status | Evidence / remaining work |
+| Capability | Current state | Completion evidence still required |
 |---|---|---|
-| Repository and baseline documentation | PARTIAL | README, architecture, decisions, API and security docs committed |
-| React/Vite application shell | PARTIAL | Six workspace entry points exist; distinct dashboard IA and operational flows remain |
-| PostgreSQL/Prisma data model | NEEDS VERIFICATION | Initial schema committed; run Prisma validation and create reviewed migrations |
-| Queue number allocation | PARTIAL | Transactional row lock and unique session/sequence constraint implemented; concurrency integration tests required |
-| Queue state transitions | PARTIAL | Initial transition service and unit tests; role/action policy tests required |
-| Authentication | PARTIAL | Argon2id login, logout/me routes, PostgreSQL session store and login rate limit; CSRF and end-to-end tests remain |
-| Initial administrator provisioning | PARTIAL | Environment-driven one-time bootstrap script; operational runbook and tested deployment required |
-| RBAC and department scope | PARTIAL | Basic role middleware and doctor department checks; permission model and full IDOR audit required |
-| Patient registration/search | PARTIAL | Authenticated receptionist/admin API; duplicate review, pagination and UI remain |
-| Appointment and walk-in check-in | PARTIAL | Appointment creation/list, atomic arrival confirmation and walk-in visit API added; workflow UI and tests remain |
-| Queue session administration | PARTIAL | Admin create/list/pause/resume/close endpoints added; lifecycle and authorization tests remain |
-| Queue transfer | MISSING | Must preserve source ticket and link destination ticket with reason and audit |
-| Triage | MISSING | Feature flag planned; disabled by default |
-| Public display | MISSING | Privacy-safe read-only device authentication and live display required |
-| Reporting | MISSING | Implement database-backed metrics only |
-| Real-time events | MISSING | Socket.IO auth, scoped rooms, reconnect and recovery required |
-| Automated tests | PARTIAL | Queue transition unit tests committed; API, DB concurrency and browser tests required |
-| Deployment | PARTIAL | Compose database service and environment examples committed; app containers, migrations, backups and runbooks required |
+| React/Vite app foundation | PARTIAL | Complete role-specific screens, workflows and browser verification |
+| Six workspace identities | PARTIAL | Unique information architecture, authorization, workflows and responsive tests |
+| PostgreSQL data model | PARTIAL | Validate schema, migration, restore and integration tests |
+| Authentication | PARTIAL | CSRF, session revocation, password reset and security tests |
+| RBAC / IDOR prevention | PARTIAL | Full permission matrix, route-by-route object scope tests |
+| Patient registration/search | PARTIAL | Duplicate resolution, privacy review, pagination and UI |
+| Appointment arrival / walk-in | PARTIAL | Race-safe check-in, UI and API tests |
+| Queue session lifecycle | PARTIAL | Atomic state changes, UI and integration tests |
+| Queue allocation / transitions | PARTIAL | Retry policy, concurrency test against PostgreSQL and audit review |
+| Ticket transfer | PARTIAL | Verify relationship migration, authorization and concurrent transfer tests |
+| Triage | DATA MODEL ONLY | Approved hospital protocol, feature flag, nurse UI, API and audit |
+| Public display | DATA MODEL ONLY | Device registration, token rotation, privacy-safe API, realtime UI |
+| Reports / analytics | MISSING | Database-backed metrics, export authorization and tests |
+| Realtime updates | MISSING | Authenticated Socket.IO, scoped rooms and reconnect recovery |
+| Admin / staff / departments | MISSING | CRUD, permission checks, audit and validation |
+| Deployment / operations | PARTIAL | App containers, migrations, backup restore, monitoring and runbooks |
+| Automated quality gates | PARTIAL | CI green on latest commit, lint, API/integration and Playwright suites |
 
-## Verification commands
-From backend/:
-- npm install
-- npx prisma validate
-- npx prisma generate
-- npm test
-
-From frontend/:
-- npm install
-- npm run build
-
-These commands have not yet been executed in a provisioned environment. Do not interpret the existence of source files as successful build or runtime verification.
+No item is marked DONE solely because a schema model or placeholder screen exists. See the CI workflow for automated checks. Production readiness requires a hospital-approved privacy, clinical safety and operational review.
