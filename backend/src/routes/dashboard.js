@@ -1,11 +1,12 @@
 import { Router } from "express";
 import { prisma } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
+import { tanzaniaDayRange } from "../utils/time.js";
 const router = Router();
 router.use(requireAuth);
 router.get("/summary", async (req,res,next) => {
  try {
-  const user=req.session.user, start=new Date(); start.setHours(0,0,0,0); const end=new Date(start); end.setDate(end.getDate()+1);
+  const user=req.session.user, {start,end}=tanzaniaDayRange();
   if(user.role==="SUPER_ADMIN"){
    const [users,activeUsers,departments,auditEventsToday,failedLoginsToday]=await Promise.all([prisma.user.count(),prisma.user.count({where:{active:true}}),prisma.department.count({where:{active:true}}),prisma.auditLog.count({where:{createdAt:{gte:start}}}),prisma.auditLog.count({where:{action:"LOGIN_FAILED",createdAt:{gte:start}}})]);
    return res.json({data:{role:user.role,scope:"PLATFORM",metrics:{users,activeUsers,departments,auditEventsToday,failedLoginsToday}}});

@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "../db.js";
 import { allowRoles, requireAuth } from "../middleware/auth.js";
 import { changeTicketStatus, issueTicket, transferTicket } from "../services/queue.js";
+import { tanzaniaDayKey } from "../utils/time.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -16,7 +17,7 @@ router.post("/sessions", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) =>
       const room = await prisma.consultationRoom.findFirst({ where: { id: input.roomId, departmentId: input.departmentId, active: true } });
       if (!room) return res.status(404).json({ error: "ACTIVE_ROOM_NOT_FOUND_IN_DEPARTMENT" });
     }
-    const dayKey = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Dar_es_Salaam", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const dayKey = tanzaniaDayKey();
     const sessionKey = input.departmentId + ":" + (input.roomId || "MAIN") + ":" + dayKey;
     const session = await prisma.queueSession.create({ data: { ...input, roomId: input.roomId || undefined, sessionKey } });
     await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "QUEUE_SESSION_CREATED", entityType: "QueueSession", entityId: session.id } });

@@ -2,9 +2,10 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth, allowRoles } from "../middleware/auth.js";
+import { tanzaniaDayRange } from "../utils/time.js";
 const router=Router();
 router.use(requireAuth,allowRoles("HOSPITAL_ADMIN","SUPER_ADMIN"));
-function range(query){const parsed=z.object({from:z.coerce.date().optional(),to:z.coerce.date().optional(),departmentId:z.string().min(1).optional()}).parse(query);const from=parsed.from||new Date(new Date().setHours(0,0,0,0));const to=parsed.to||new Date();if(to<=from)throw Object.assign(new Error("INVALID_DATE_RANGE"),{status:400});return{from,to,departmentId:parsed.departmentId};}
+function range(query){const parsed=z.object({from:z.coerce.date().optional(),to:z.coerce.date().optional(),departmentId:z.string().min(1).optional()}).parse(query);const from=parsed.from||tanzaniaDayRange().start;const to=parsed.to||new Date();if(to<=from)throw Object.assign(new Error("INVALID_DATE_RANGE"),{status:400});return{from,to,departmentId:parsed.departmentId};}
 router.get("/summary",async(req,res,next)=>{try{const r=range(req.query);const scope=req.session.user.role==="HOSPITAL_ADMIN"&&req.session.user.departmentId?{departmentId:req.session.user.departmentId}:{};const departmentFilter=r.departmentId?{departmentId:r.departmentId}:scope;const sessionFilter={session:{...departmentFilter,sessionDate:{gte:r.from,lte:r.to}}};const [tickets,waiting,completed,noShow,transferred,appointments,visits]=await Promise.all([
 prisma.queueTicket.count({where:sessionFilter}),prisma.queueTicket.count({where:{...sessionFilter,status:"WAITING"}}),prisma.queueTicket.count({where:{...sessionFilter,status:"COMPLETED"}}),prisma.queueTicket.count({where:{...sessionFilter,status:"NO_SHOW"}}),prisma.queueTicket.count({where:{...sessionFilter,status:"TRANSFERRED"}}),prisma.appointment.count({where:{...departmentFilter,scheduledAt:{gte:r.from,lte:r.to}}}),prisma.patientVisit.count({where:{visitDate:{gte:r.from,lte:r.to}}})
 ]);res.json({data:{from:r.from,to:r.to,metrics:{tickets,waiting,completed,noShow,transferred,appointments,visits}}});}catch(e){next(e);}});
@@ -12,7 +13,7 @@ router.get("/queue.csv",async(req,res,next)=>{try{const r=range(req.query);const
 
 router.get("/trends",async(req,res,next)=>{try{
  const days=z.coerce.number().int().min(1).max(31).default(7).parse(req.query.days);
- const from=new Date();from.setHours(0,0,0,0);from.setDate(from.getDate()-days+1);
+ const from=new Date(tanzaniaDayRange().start.getTime()-(days-1)*24*60*60*1000);
  const departmentId=z.string().min(1).optional().parse(req.query.departmentId);
  const rows=departmentId?await prisma.$queryRaw`SELECT to_char(date_trunc('day',q."createdAt"),'YYYY-MM-DD') AS day,COUNT(*)::int AS issued,COUNT(*) FILTER(WHERE q.status='COMPLETED')::int AS completed,COUNT(*) FILTER(WHERE q.status='NO_SHOW')::int AS no_show FROM "QueueTicket" q JOIN "QueueSession" s ON s.id=q."sessionId" WHERE q."createdAt">=${from} AND s."departmentId"=${departmentId} GROUP BY 1 ORDER BY 1`:await prisma.$queryRaw`SELECT to_char(date_trunc('day',q."createdAt"),'YYYY-MM-DD') AS day,COUNT(*)::int AS issued,COUNT(*) FILTER(WHERE q.status='COMPLETED')::int AS completed,COUNT(*) FILTER(WHERE q.status='NO_SHOW')::int AS no_show FROM "QueueTicket" q WHERE q."createdAt">=${from} GROUP BY 1 ORDER BY 1`;
  res.json({data:rows});
