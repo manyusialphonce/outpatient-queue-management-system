@@ -7,6 +7,8 @@ on:
 jobs:
   backend-tests:
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://oqms:ci-placeholder@localhost:5432/oqms
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
