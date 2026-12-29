@@ -33,6 +33,8 @@ All endpoints use the `/api/v1` prefix. Protected routes require a server-manage
 - POST /admin/departments/:id/rooms — add consultation room.
 - GET /admin/patient-duplicate-flags — hospital admin lists open duplicate flags.
 - PATCH /admin/patient-duplicate-flags/:id — dismiss a flag or merge the candidate into the canonical patient, reassigning appointment and visit history.
+- GET /admin/permissions — Super Admin lists permission catalogue and role grants.
+- PATCH /admin/permissions/:code — Super Admin updates role grants, with protected platform/patient-data constraints and audit.
 - GET /admin/users — list staff accounts in permitted scope.
 - POST /admin/users — create staff account; SUPER_ADMIN can create HOSPITAL_ADMIN.
 - PATCH /admin/users/:id — change role or department and reflect current database scope on the next protected request.

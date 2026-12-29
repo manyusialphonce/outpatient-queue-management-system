@@ -35,6 +35,10 @@ test("seeded role permissions are enforced by the API",async()=>{
   }
   const superUsers=await agents.SUPER_ADMIN.get("/api/v1/admin/users");
   assert.equal(superUsers.status,200,"Super Admin should have PLATFORM_USERS_MANAGE");
+  const permissionList=await agents.SUPER_ADMIN.get("/api/v1/admin/permissions");
+  assert.equal(permissionList.status,200,"Super Admin can review the permission matrix");
+  const unsafeGrant=await agents.SUPER_ADMIN.patch("/api/v1/admin/permissions/PATIENTS_READ").send({roles:["SUPER_ADMIN","RECEPTIONIST"]});
+  assert.equal(unsafeGrant.status,400,"Super Admin must not grant itself patient-record access");
   const receptionistAdmin=await agents.RECEPTIONIST.get("/api/v1/admin/users");
   assert.equal(receptionistAdmin.status,403);
   const disabled=await agents.SUPER_ADMIN.patch("/api/v1/admin/users/"+users.find(user=>user.role==="RECEPTIONIST").id+"/active").send({active:false});

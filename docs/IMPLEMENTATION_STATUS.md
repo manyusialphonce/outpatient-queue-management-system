@@ -11,7 +11,7 @@
 | PostgreSQL / Prisma model | PARTIAL | Relational schema covers users, permissions, departments, patients, appointments, visits, queue, triage, staff shifts, notifications, public devices, announcements and audit |
 | Initial migration | PARTIAL | Versioned PostgreSQL migration; CI validates schema, deploys migration and seeds permissions against PostgreSQL 17 |
 | Authentication | PARTIAL | Argon2id, session ID rotation, PostgreSQL session store, login throttling, logout, active-account checks and session revocation on admin account/role changes; password recovery remains |
-| Permission catalogue | PARTIAL | Database-backed Permission/RolePermission models, seed script and route-level permission middleware; no administrative UI for editing grants yet |
+| Permission catalogue | PARTIAL | Database-backed Permission/RolePermission models, seed script and route-level permission middleware; Super Admin permission matrix UI is implemented; full grant-change acceptance tests remain |
 | RBAC / department scope | PARTIAL | Server permission gates, doctor department checks, public device scope and Super Admin patient-data separation; full object-level IDOR audit remains |
 | Patient registration/search | PARTIAL | Receptionist/admin endpoints, possible-duplicate detection, flagging and history-preserving admin merge UI; full IDOR and edge-case testing remains |
 | Appointment workflow | PARTIAL | Create/list, locked arrival confirmation, linked visit, cancellation/no-show endpoint and UI; race-condition integration tests remain |
@@ -44,7 +44,7 @@
 4. Appointment race tests, queue transfer integration tests and broader admin/API integration coverage; current suite includes queue concurrency, permission boundaries and duplicate merge tests.
 5. Playwright tests for all six workspaces and critical patient/queue journeys.
 6. Password reset/account recovery.
-7. Administrative UI for reviewing and editing role-permission grants.
+7. Permission-grant change audit and acceptance tests, including prevention of Super Admin patient-data escalation.
 8. PDF reporting and fuller analytics if required by the hospital.
 9. Backup/restore drill, monitoring, alerting, incident response and retention runbooks in the target environment.
 10. Hospital-approved triage protocol, clinical governance and staff training before enabling triage.

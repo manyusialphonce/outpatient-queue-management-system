@@ -34,6 +34,7 @@ router.patch("/users/:id",requireAnyPermission("ADMIN_STAFF","PLATFORM_USERS_MAN
   await tx.doctorAssignment.deleteMany({where:{userId:changed.id}});
   if(changed.role==="DOCTOR"&&changed.departmentId)await tx.doctorAssignment.create({data:{userId:changed.id,departmentId:changed.departmentId}});
   await tx.$executeRawUnsafe("DELETE FROM \"oqms_sessions\" WHERE json_extract_path_text(sess, $1, $2) = $3","user","id",target.id);
+  await tx.$executeRawUnsafe("DELETE FROM \"oqms_sessions\" WHERE json_extract_path_text(sess, $1, $2) = $3","user","id",target.id);
   await tx.auditLog.create({data:{actorId:req.session.user.id,action:"USER_ROLE_OR_DEPARTMENT_UPDATED",entityType:"User",entityId:changed.id}});
   return changed;
  });
@@ -67,5 +68,27 @@ router.patch("/patient-duplicate-flags/:id",allowRoles("HOSPITAL_ADMIN"),require
  });
  if(!result)return res.status(409).json({error:"PATIENT_RECORD_NOT_ACTIVE_OR_ALREADY_MERGED"});
  res.json({data:result});
+ }catch(e){next(e);}});
+
+router.get("/permissions",allowRoles("SUPER_ADMIN"),requirePermission("PLATFORM_USERS_MANAGE"),async(_req,res,next)=>{try{
+ const permissions=await prisma.permission.findMany({include:{rolePermissions:{select:{role:true}}},orderBy:{code:"asc"}});
+ res.json({data:permissions.map(permission=>({id:permission.id,code:permission.code,description:permission.description,roles:permission.rolePermissions.map(grant=>grant.role)}))});
+ }catch(e){next(e);}});
+router.patch("/permissions/:code",allowRoles("SUPER_ADMIN"),requirePermission("PLATFORM_USERS_MANAGE"),async(req,res,next)=>{try{
+ const {roles}=z.object({roles:z.array(z.enum(["RECEPTIONIST","DOCTOR","HOSPITAL_ADMIN","SUPER_ADMIN","TRIAGE_NURSE"])).max(5)}).parse(req.body);
+ const permission=await prisma.permission.findUnique({where:{code:req.params.code}});
+ if(!permission)return res.status(404).json({error:"PERMISSION_NOT_FOUND"});
+ const protectedForPlatform=["PLATFORM_USERS_MANAGE","AUDIT_READ","NOTIFICATIONS_READ"];
+ if(protectedForPlatform.includes(permission.code)&&!roles.includes("SUPER_ADMIN"))return res.status(400).json({error:"PROTECTED_PLATFORM_PERMISSION"});
+ if(permission.code==="PLATFORM_USERS_MANAGE"&&roles.some(role=>role!=="SUPER_ADMIN"))return res.status(400).json({error:"PLATFORM_USERS_MANAGE_SUPER_ADMIN_ONLY"});
+ if(roles.includes("SUPER_ADMIN")&&!protectedForPlatform.includes(permission.code))return res.status(400).json({error:"SUPER_ADMIN_PATIENT_OR_HOSPITAL_SCOPE_PROHIBITED"});
+ const result=await prisma.$transaction(async tx=>{
+  if(roles.length)await tx.rolePermission.deleteMany({where:{permissionId:permission.id,role:{notIn:roles}}});
+  else await tx.rolePermission.deleteMany({where:{permissionId:permission.id}});
+  for(const role of roles)await tx.rolePermission.upsert({where:{role_permissionId:{role,permissionId:permission.id}},update:{},create:{role,permissionId:permission.id}});
+  await tx.auditLog.create({data:{actorId:req.session.user.id,action:"ROLE_PERMISSION_UPDATED",entityType:"Permission",entityId:permission.id,metadata:{code:permission.code,roles}}});
+  return tx.permission.findUnique({where:{id:permission.id},include:{rolePermissions:{select:{role:true}}}});
+ });
+ res.json({data:{id:result.id,code:result.code,description:result.description,roles:result.rolePermissions.map(grant=>grant.role)}});
  }catch(e){next(e);}});
 export default router;
