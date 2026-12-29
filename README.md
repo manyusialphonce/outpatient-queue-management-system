@@ -85,7 +85,7 @@ Open the Vite URL shown in the terminal. Vite proxies `/api` and `/socket.io` to
 
 ## Queue safety
 
-- PostgreSQL row locks and unique `(sessionId, sequence)` protect queue numbering under concurrency.
+- A unique department/room/Tanzania-day session key prevents duplicate daily sessions; PostgreSQL row locks and unique `(sessionId, sequence)` protect ticket numbering under concurrency.
 - A visit must belong to the queue session's department.
 - Duplicate active tickets for the same visit/session are rejected.
 - Ticket transitions are validated and audited; reasons are required for no-show, skipped, cancelled and on-hold states.

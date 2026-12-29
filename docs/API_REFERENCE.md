@@ -17,7 +17,7 @@ All endpoints use the `/api/v1` prefix. Protected routes require a server-manage
 - POST /appointments/walk-in/visits — create department-bound walk-in visit.
 
 ## Queue operations
-- POST /queue/sessions — HOSPITAL_ADMIN creates session.
+- POST /queue/sessions — HOSPITAL_ADMIN creates one department/room session per Africa/Dar_es_Salaam calendar day (database-unique session key).
 - GET /queue/sessions?departmentId=... — list open/paused sessions; doctors must be assigned to requested department.
 - PATCH /queue/sessions/:sessionId — HOSPITAL_ADMIN pauses, resumes or closes session.
 - POST /queue/tickets — allocate next ticket with PostgreSQL row lock, serializable transaction and unique session/sequence. Visit department must match session; duplicate active visit/session ticket is rejected.

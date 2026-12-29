@@ -16,7 +16,7 @@ Identity and access; patient registry; appointments and visits; department and r
 ## Workflow
 Registration → appointment arrival confirmation or department-bound walk-in visit → optional approved triage → ticket allocation → waiting → called → in progress → completed or transferred.
 
-Queue numbers are allocated inside a PostgreSQL transaction with a session row lock and unique (sessionId, sequence) constraint. A visit's department must match the queue session. An active duplicate ticket for the same visit/session is rejected. Transfers preserve the source ticket and create a linked destination ticket in an open session.
+A unique session key enforces one queue session per department/room per Africa/Dar_es_Salaam calendar day. Queue numbers are allocated inside a PostgreSQL transaction with a session row lock and unique (sessionId, sequence) constraint. A visit's department must match the queue session. An active duplicate ticket for the same visit/session is rejected. Transfers preserve the source ticket and create a linked destination ticket in an open session.
 
 ## Realtime
 Socket.IO authenticates staff through the same server-managed session middleware. Doctors join assigned department rooms; hospital administrators and receptionists join permitted hospital departments. Public devices authenticate using their device token and join only their registered department room. Queue changes emit minimal ticket status events; clients refetch authorised data.
