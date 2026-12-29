@@ -52,8 +52,10 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
     });
     await tx.queueStatusHistory.create({ data: { ticketId, fromState: ticket.status, toState: nextStatus, reason, actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_STATUS_CHANGED", entityType: "QueueTicket", entityId: ticketId, metadata: { from: ticket.status, to: nextStatus, reason } } });
-    return updated;
+    return { ticket: updated, departmentId: ticket.session.departmentId };
   });
+  publishQueueUpdate(result.departmentId,"queue:updated",{ticketId:result.ticket.id,status:result.ticket.status});
+  return result.ticket;
 }
 
 export async function transferTicket({ ticketId, destinationSessionId, reason, actorId }) {
@@ -66,6 +68,8 @@ export async function transferTicket({ ticketId, destinationSessionId, reason, a
     const rows = await tx.$queryRaw`SELECT id, status FROM "QueueSession" WHERE id = ${destinationSessionId} FOR UPDATE`;
     const destination = rows[0];
     if (!destination || destination.status !== "OPEN") throw Object.assign(new Error("DESTINATION_SESSION_NOT_OPEN"), { status: 409 });
+    const existingDestinationTicket = await tx.queueTicket.findFirst({ where: { sessionId: destinationSessionId, visitId: source.visitId, status: { notIn: ["CANCELLED", "TRANSFERRED"] } }, select: { id: true } });
+    if (existingDestinationTicket) throw Object.assign(new Error("VISIT_ALREADY_HAS_ACTIVE_TICKET_IN_DESTINATION"), { status: 409 });
     const updatedSource = await tx.queueTicket.update({ where: { id: source.id }, data: { status: "TRANSFERRED", transferReason: reason } });
     const session = await tx.queueSession.update({ where: { id: destinationSessionId }, data: { lastNumber: { increment: 1 } } });
     const target = await tx.queueTicket.create({
