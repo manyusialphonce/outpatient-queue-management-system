@@ -53,3 +53,16 @@ jobs:
         working-directory: frontend
       - run: npm run build
         working-directory: frontend
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Docker Compose configuration
+        run: |
+          cp .env.example .env
+          docker compose --env-file .env -f infra/docker-compose.yml config
+      - name: Build backend image
+        run: docker build -f backend/Dockerfile -t oqms-backend:ci .
+      - name: Build frontend image
+        run: docker build -f frontend/Dockerfile -t oqms-frontend:ci .
