@@ -66,7 +66,7 @@ export async function transferTicket({ ticketId, destinationSessionId, reason, a
     if (!source) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
     if (source.status !== "IN_PROGRESS") throw Object.assign(new Error("ONLY_IN_PROGRESS_TICKETS_CAN_BE_TRANSFERRED"), { status: 409 });
     if (source.sessionId === destinationSessionId) throw Object.assign(new Error("DESTINATION_SESSION_MUST_BE_DIFFERENT"), { status: 400 });
-    const rows = await tx.$queryRaw`SELECT id, status FROM "QueueSession" WHERE id = ${destinationSessionId} FOR UPDATE`;
+    const rows = await tx.$queryRaw`SELECT id, status, "departmentId" FROM "QueueSession" WHERE id = ${destinationSessionId} FOR UPDATE`;
     const destination = rows[0];
     if (!destination || destination.status !== "OPEN") throw Object.assign(new Error("DESTINATION_SESSION_NOT_OPEN"), { status: 409 });
     const existingDestinationTicket = await tx.queueTicket.findFirst({ where: { sessionId: destinationSessionId, visitId: source.visitId, status: { notIn: ["CANCELLED", "TRANSFERRED"] } }, select: { id: true } });
@@ -81,7 +81,9 @@ export async function transferTicket({ ticketId, destinationSessionId, reason, a
       { ticketId: target.id, toState: "WAITING", reason: `Transferred from ticket ${source.id}`, actorId }
     ] });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_TRANSFERRED", entityType: "QueueTicket", entityId: source.id, metadata: { destinationTicketId: target.id, destinationSessionId, reason } } });
-    return { source: updatedSource, destination: target, sourceDepartmentId: source.session.departmentId, destinationDepartmentId: (await tx.queueSession.findUnique({ where: { id: destinationSessionId }, select: { departmentId: true } })).departmentId };
+    const doctors = await tx.doctorAssignment.findMany({ where: { departmentId: destination.departmentId, active: true }, select: { userId: true } });
+    if (doctors.length) await tx.notification.createMany({ data: doctors.map(({ userId }) => ({ userId, title: "Transferred outpatient queue ticket", message: "Ticket Q-" + String(target.sequence).padStart(3, "0") + " was transferred to your department." })) });
+    return { source: updatedSource, destination: target, sourceDepartmentId: source.session.departmentId, destinationDepartmentId: destination.departmentId };
   });
   publishQueueUpdate(result.sourceDepartmentId,"queue:updated",{ticketId:result.source.id,status:result.source.status});
   publishQueueUpdate(result.destinationDepartmentId,"queue:updated",{ticketId:result.destination.id,status:result.destination.status});

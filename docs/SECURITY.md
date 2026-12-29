@@ -35,6 +35,7 @@
 - Only SHA-256 token hashes are stored in PostgreSQL; the secret is returned once.
 - Public API and Socket.IO access require a valid device token and department scope.
 - Public payloads contain ticket sequence/status, room and announcements only. No patient name, phone, date of birth, diagnosis or clinical note is returned.
+- Staff realtime connections reload the active user from PostgreSQL and verify queue/triage permission before joining department rooms.
 - Tokens are carried in the browser URL fragment and sent as bearer credentials; revoke lost or retired devices immediately.
 
 ## Data protection
