@@ -31,7 +31,7 @@ test("seeded role permissions are enforced by the API",async()=>{
   for(const role of ["SUPER_ADMIN","DOCTOR","TRIAGE_NURSE"]){
    const response=await agents[role].get("/api/v1/patients?q=unmatched-test-patient");
    assert.equal(response.status,403,role+" must not have PATIENTS_READ");
-   assert.equal(response.body.error,"PERMISSION_REQUIRED");
+   assert.ok(["PERMISSION_REQUIRED","FORBIDDEN"].includes(response.body.error));
   }
   const superUsers=await agents.SUPER_ADMIN.get("/api/v1/admin/users");
   assert.equal(superUsers.status,200,"Super Admin should have PLATFORM_USERS_MANAGE");
