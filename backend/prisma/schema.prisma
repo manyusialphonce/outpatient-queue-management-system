@@ -6,6 +6,12 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum DuplicateFlagStatus {
+  OPEN
+  DISMISSED
+  MERGED
+}
+
 enum UserRole {
   RECEPTIONIST
   DOCTOR
@@ -90,12 +96,36 @@ model Patient {
   dateOfBirth DateTime?
   sex String?
   phone String?
+  active Boolean @default(true)
+  mergedIntoId String?
+  mergedInto Patient? @relation("PatientMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedPatients Patient[] @relation("PatientMerge")
+  duplicateFlagsFrom PatientDuplicateFlag[] @relation("DuplicateFlagSource")
+  duplicateFlagsTo PatientDuplicateFlag[] @relation("DuplicateFlagCandidate")
   appointments Appointment[]
   visits PatientVisit[]
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   @@index([fullName])
   @@index([phone])
+}
+
+model PatientDuplicateFlag {
+  id String @id @default(cuid())
+  sourcePatientId String
+  candidatePatientId String
+  reason String
+  status DuplicateFlagStatus @default(OPEN)
+  reportedById String
+  reviewedById String?
+  sourcePatient Patient @relation("DuplicateFlagSource", fields: [sourcePatientId], references: [id], onDelete: Restrict)
+  candidatePatient Patient @relation("DuplicateFlagCandidate", fields: [candidatePatientId], references: [id], onDelete: Restrict)
+  reporter User @relation("DuplicateFlagReporter", fields: [reportedById], references: [id], onDelete: Restrict)
+  reviewer User? @relation("DuplicateFlagReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  @@unique([sourcePatientId, candidatePatientId])
+  @@index([status, createdAt])
 }
 
 model Appointment {

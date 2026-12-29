@@ -38,4 +38,33 @@ router.patch("/users/:id",requireAnyPermission("ADMIN_STAFF","PLATFORM_USERS_MAN
  });
  res.json({data});
  }catch(e){next(e);}});
+
+router.get("/patient-duplicate-flags",allowRoles("HOSPITAL_ADMIN"),requirePermission("PATIENT_DUPLICATES_REVIEW"),async(req,res,next)=>{try{
+ const flags=await prisma.patientDuplicateFlag.findMany({where:{status:"OPEN"},include:{sourcePatient:{select:{id:true,patientNo:true,fullName:true,dateOfBirth:true,phone:true}},candidatePatient:{select:{id:true,patientNo:true,fullName:true,dateOfBirth:true,phone:true}},reporter:{select:{fullName:true,email:true}}},orderBy:{createdAt:"asc"},take:100});
+ res.json({data:flags});
+ }catch(e){next(e);}});
+router.patch("/patient-duplicate-flags/:id",allowRoles("HOSPITAL_ADMIN"),requirePermission("PATIENT_DUPLICATES_REVIEW"),async(req,res,next)=>{try{
+ const {status}=z.object({status:z.enum(["DISMISSED","MERGED"])}).parse(req.body);
+ const flag=await prisma.patientDuplicateFlag.findUnique({where:{id:req.params.id},include:{sourcePatient:true,candidatePatient:true}});
+ if(!flag)return res.status(404).json({error:"DUPLICATE_FLAG_NOT_FOUND"});
+ if(flag.status!=="OPEN")return res.status(409).json({error:"DUPLICATE_FLAG_ALREADY_REVIEWED"});
+ const result=await prisma.$transaction(async tx=>{
+  if(status==="MERGED"){
+   await tx.$queryRaw`SELECT id FROM "Patient" WHERE id IN (${flag.sourcePatientId},${flag.candidatePatientId}) ORDER BY id FOR UPDATE`;
+   const [source,candidate]=await Promise.all([
+    tx.patient.findUnique({where:{id:flag.sourcePatientId}}),
+    tx.patient.findUnique({where:{id:flag.candidatePatientId}})
+   ]);
+   if(!source?.active||!candidate?.active||candidate.mergedIntoId)return null;
+   await tx.patientVisit.updateMany({where:{patientId:candidate.id},data:{patientId:source.id}});
+   await tx.appointment.updateMany({where:{patientId:candidate.id},data:{patientId:source.id}});
+   await tx.patient.update({where:{id:candidate.id},data:{active:false,mergedIntoId:source.id}});
+  }
+  const updated=await tx.patientDuplicateFlag.update({where:{id:flag.id},data:{status,reviewedById:req.session.user.id}});
+  await tx.auditLog.create({data:{actorId:req.session.user.id,action:status==="MERGED"?"PATIENT_RECORDS_MERGED":"PATIENT_DUPLICATE_FLAG_DISMISSED",entityType:"PatientDuplicateFlag",entityId:flag.id,metadata:{sourcePatientId:flag.sourcePatientId,candidatePatientId:flag.candidatePatientId}}});
+  return updated;
+ });
+ if(!result)return res.status(409).json({error:"PATIENT_RECORD_NOT_ACTIVE_OR_ALREADY_MERGED"});
+ res.json({data:result});
+ }catch(e){next(e);}});
 export default router;

@@ -3,6 +3,7 @@ CREATE TYPE "TicketStatus" AS ENUM ('WAITING','CALLED','IN_PROGRESS','PAUSED','C
 CREATE TYPE "SessionStatus" AS ENUM ('OPEN','PAUSED','CLOSED');
 CREATE TYPE "AppointmentStatus" AS ENUM ('SCHEDULED','ARRIVED','CANCELLED','COMPLETED','NO_SHOW');
 CREATE TYPE "TriagePriority" AS ENUM ('ROUTINE','URGENT','VERY_URGENT','EMERGENCY');
+CREATE TYPE "DuplicateFlagStatus" AS ENUM ('OPEN','DISMISSED','MERGED');
 
 CREATE TABLE "Permission" (
  "id" TEXT NOT NULL, "code" TEXT NOT NULL, "description" TEXT NOT NULL,
@@ -45,6 +46,26 @@ CREATE TABLE "Patient" (
 CREATE UNIQUE INDEX "Patient_patientNo_key" ON "Patient"("patientNo");
 CREATE INDEX "Patient_fullName_idx" ON "Patient"("fullName");
 CREATE INDEX "Patient_phone_idx" ON "Patient"("phone");
+
+ALTER TABLE "Patient" ADD COLUMN "active" BOOLEAN NOT NULL DEFAULT true;
+ALTER TABLE "Patient" ADD COLUMN "mergedIntoId" TEXT;
+CREATE INDEX "Patient_mergedIntoId_idx" ON "Patient"("mergedIntoId");
+
+CREATE TABLE "PatientDuplicateFlag" (
+ "id" TEXT NOT NULL, "sourcePatientId" TEXT NOT NULL, "candidatePatientId" TEXT NOT NULL,
+ "reason" TEXT NOT NULL, "status" "DuplicateFlagStatus" NOT NULL DEFAULT 'OPEN',
+ "reportedById" TEXT NOT NULL, "reviewedById" TEXT,
+ "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL,
+ CONSTRAINT "PatientDuplicateFlag_pkey" PRIMARY KEY ("id")
+);
+CREATE UNIQUE INDEX "PatientDuplicateFlag_sourcePatientId_candidatePatientId_key" ON "PatientDuplicateFlag"("sourcePatientId","candidatePatientId");
+CREATE INDEX "PatientDuplicateFlag_status_createdAt_idx" ON "PatientDuplicateFlag"("status","createdAt");
+ALTER TABLE "Patient" ADD CONSTRAINT "Patient_mergedIntoId_fkey" FOREIGN KEY ("mergedIntoId") REFERENCES "Patient"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "PatientDuplicateFlag" ADD CONSTRAINT "PatientDuplicateFlag_sourcePatientId_fkey" FOREIGN KEY ("sourcePatientId") REFERENCES "Patient"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PatientDuplicateFlag" ADD CONSTRAINT "PatientDuplicateFlag_candidatePatientId_fkey" FOREIGN KEY ("candidatePatientId") REFERENCES "Patient"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PatientDuplicateFlag" ADD CONSTRAINT "PatientDuplicateFlag_reportedById_fkey" FOREIGN KEY ("reportedById") REFERENCES "User"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PatientDuplicateFlag" ADD CONSTRAINT "PatientDuplicateFlag_reviewedById_fkey" FOREIGN KEY ("reviewedById") REFERENCES "User"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+
 
 CREATE TABLE "Appointment" (
  "id" TEXT NOT NULL, "patientId" TEXT NOT NULL, "departmentId" TEXT NOT NULL, "scheduledAt" TIMESTAMP(3) NOT NULL,

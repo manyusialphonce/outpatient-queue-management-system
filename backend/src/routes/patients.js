@@ -14,6 +14,8 @@ const patientInput = z.object({
 router.post("/", requirePermission("PATIENTS_WRITE"), async (req, res, next) => {
   try {
     const input = patientInput.parse(req.body);
+    const possibleDuplicates = await prisma.patient.findMany({ where: { active: true, mergedIntoId: null, fullName: { equals: input.fullName, mode: "insensitive" }, ...(input.dateOfBirth ? { dateOfBirth: input.dateOfBirth } : {}) }, take: 5, select: { id: true, patientNo: true, fullName: true, dateOfBirth: true, phone: true } });
+    if (possibleDuplicates.length) return res.status(409).json({ error: "POSSIBLE_DUPLICATE_PATIENT", candidates: possibleDuplicates });
     const patient = await prisma.patient.create({ data: input, select: { id: true, patientNo: true, fullName: true, dateOfBirth: true, sex: true, phone: true, createdAt: true } });
     await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "PATIENT_REGISTERED", entityType: "Patient", entityId: patient.id } });
     res.status(201).json({ data: patient });
@@ -24,11 +26,24 @@ router.get("/", requirePermission("PATIENTS_READ"), async (req, res, next) => {
     const query = z.string().trim().max(100).optional().parse(req.query.q);
     if (!query || query.length < 2) return res.status(400).json({ error: "SEARCH_QUERY_TOO_SHORT" });
     const patients = await prisma.patient.findMany({
-      where: { OR: [{ patientNo: { contains: query, mode: "insensitive" } }, { fullName: { contains: query, mode: "insensitive" } }, { phone: { contains: query } }] },
+      where: { active: true, mergedIntoId: null, OR: [{ patientNo: { contains: query, mode: "insensitive" } }, { fullName: { contains: query, mode: "insensitive" } }, { phone: { contains: query } }] },
       take: 20, orderBy: { fullName: "asc" },
       select: { id: true, patientNo: true, fullName: true, dateOfBirth: true, sex: true, phone: true }
     });
     res.json({ data: patients });
   } catch (error) { next(error); }
 });
+
+router.post("/:id/duplicate-flags", requirePermission("PATIENT_DUPLICATES_FLAG"), async (req,res,next)=>{try{
+ const input=z.object({candidatePatientId:z.string().min(1),reason:z.string().trim().min(3).max(500)}).parse(req.body);
+ if(input.candidatePatientId===req.params.id)return res.status(400).json({error:"DUPLICATE_PATIENT_IDS_MUST_DIFFER"});
+ const [source,candidate]=await Promise.all([
+  prisma.patient.findFirst({where:{id:req.params.id,active:true,mergedIntoId:null},select:{id:true}}),
+  prisma.patient.findFirst({where:{id:input.candidatePatientId,active:true,mergedIntoId:null},select:{id:true}})
+ ]);
+ if(!source||!candidate)return res.status(404).json({error:"ACTIVE_PATIENT_NOT_FOUND"});
+ const flag=await prisma.patientDuplicateFlag.create({data:{sourcePatientId:source.id,candidatePatientId:candidate.id,reason:input.reason,reportedById:req.session.user.id}});
+ await prisma.auditLog.create({data:{actorId:req.session.user.id,action:"PATIENT_DUPLICATE_FLAGGED",entityType:"PatientDuplicateFlag",entityId:flag.id}});
+ res.status(201).json({data:flag});
+ }catch(error){next(error);}});
 export default router;
