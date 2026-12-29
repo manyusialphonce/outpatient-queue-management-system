@@ -6,6 +6,8 @@ node_modules
 **/coverage
 .env
 .env.*
+**/.env
+**/.env.*
 !**/.env.example
 private-backups
 *.dump

@@ -6,6 +6,8 @@
 
 OQMS coordinates patient registration, appointment arrival, visits, outpatient queue allocation, consultation flow, triage when a hospital-approved protocol is enabled, operational reporting and privacy-safe public queue displays. OQMS is **not an electronic medical record (EMR)** and is not a diagnostic system.
 
+The workspace navigation and key dashboard labels support English/Kiswahili switching. Public queue announcements support both languages.
+
 ## Role workspaces
 
 - **SUPER_ADMIN:** platform governance, account access and audit activity; no automatic patient-record access.
@@ -17,7 +19,7 @@ OQMS coordinates patient registration, appointment arrival, visits, outpatient q
 
 ## Technology
 
-React 19, Vite, Tailwind CSS 4, Node.js 22 LTS, Express 5, Zod, Argon2id, PostgreSQL 17, Prisma 6, Socket.IO, Vitest/Node test runner and Playwright (planned E2E coverage).
+React 19, Vite, Tailwind CSS 4, Node.js 22 LTS, Express 5, Zod, Argon2id, PostgreSQL 17, Prisma 6, database-backed Permission/RolePermission RBAC, Socket.IO, Recharts and the Node test runner.
 
 ## Repository structure
 
