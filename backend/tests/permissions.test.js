@@ -26,6 +26,8 @@ test("seeded role permissions are enforced by the API",async()=>{
   const receptionistPatients=await agents.RECEPTIONIST.get("/api/v1/patients?q=unmatched-test-patient");
   assert.equal(receptionistPatients.status,200,"receptionist should have PATIENTS_READ");
   assert.ok(Array.isArray(receptionistPatients.body.data));
+  const hospitalPatients=await agents.HOSPITAL_ADMIN.get("/api/v1/patients?q=unmatched-test-patient");
+  assert.equal(hospitalPatients.status,200,"Hospital Admin should have PATIENTS_READ");
   for(const role of ["SUPER_ADMIN","DOCTOR","TRIAGE_NURSE"]){
    const response=await agents[role].get("/api/v1/patients?q=unmatched-test-patient");
    assert.equal(response.status,403,role+" must not have PATIENTS_READ");
