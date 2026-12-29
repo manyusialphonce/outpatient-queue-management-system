@@ -2,12 +2,13 @@ import { prisma } from "../db.js";
 import { publishQueueUpdate } from "../realtime.js";
 import { assertTransition, priorityFromTriage } from "./queue-policy.js";
 
-async function serializable(work, attempts = 5) {
+async function serializable(work, attempts = 10) {
   for (let attempt = 0; ; attempt++) {
     try { return await prisma.$transaction(work, { isolationLevel: "Serializable" }); }
     catch (error) {
-      if (error?.code !== "P2034" || attempt >= attempts - 1) throw error;
-      await new Promise(resolve => setTimeout(resolve, 20 * (attempt + 1)));
+      const serializationFailure = error?.code === "P2034" || error?.meta?.code === "40001" || error?.message?.includes("could not serialize access");
+      if (!serializationFailure || attempt >= attempts - 1) throw error;
+      await new Promise(resolve => setTimeout(resolve, 15 * (attempt + 1)));
     }
   }
 }

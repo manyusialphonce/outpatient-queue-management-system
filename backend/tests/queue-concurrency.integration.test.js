@@ -19,7 +19,10 @@ test("concurrent ticket allocation is sequential and rejects duplicate active vi
    const visit=await prisma.patientVisit.create({data:{patientId:patient.id,departmentId:department.id}});
    visits.push(visit);
   }
-  const allocated=await Promise.all(visits.map(visit=>issueTicket({sessionId:session.id,visitId:visit.id,actorId:user.id})));
+  const results=await Promise.allSettled(visits.map(visit=>issueTicket({sessionId:session.id,visitId:visit.id,actorId:user.id})));
+  const rejected=results.filter(result=>result.status==="rejected");
+  assert.equal(rejected.length,0,rejected.map(result=>result.reason?.message).join("; "));
+  const allocated=results.map(result=>result.value);
   const sequences=allocated.map(ticket=>ticket.sequence).sort((a,b)=>a-b);
   assert.deepEqual(sequences,[1,2,3,4,5,6,7,8]);
   const duplicatePatient=await prisma.patient.create({data:{patientNo:"QTD-"+suffix.slice(0,8),fullName:"Duplicate Ticket Test"}});
