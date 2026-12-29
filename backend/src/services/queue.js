@@ -1,15 +1,6 @@
 import { prisma } from "../db.js";
 import { publishQueueUpdate } from "../realtime.js";
-
-const transitions = {
-  WAITING: ["CALLED", "CANCELLED", "ON_HOLD", "SKIPPED"],
-  CALLED: ["IN_PROGRESS", "NO_SHOW", "RECALLED", "WAITING", "SKIPPED"],
-  IN_PROGRESS: ["PAUSED", "COMPLETED", "TRANSFERRED"],
-  PAUSED: ["IN_PROGRESS", "CANCELLED"],
-  RECALLED: ["CALLED", "NO_SHOW", "WAITING"],
-  ON_HOLD: ["WAITING", "CANCELLED"],
-  NO_SHOW: [], SKIPPED: [], COMPLETED: [], CANCELLED: [], TRANSFERRED: []
-};
+import { assertTransition, priorityFromTriage } from "./queue-policy.js";
 
 export async function issueTicket({ sessionId, visitId, actorId }) {
   const result = await prisma.$transaction(async tx => {
@@ -22,7 +13,7 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
     const existingTicket = await tx.queueTicket.findFirst({ where: { sessionId, visitId, status: { notIn: ["CANCELLED", "TRANSFERRED"] } }, select: { id: true } });
     if (existingTicket) throw Object.assign(new Error("VISIT_ALREADY_HAS_ACTIVE_TICKET"), { status: 409 });
     const updated = await tx.queueSession.update({ where: { id: sessionId }, data: { lastNumber: { increment: 1 } } });
-    const priority = visit.triage ? ({ ROUTINE: 0, URGENT: 1, VERY_URGENT: 2, EMERGENCY: 3 }[visit.triage.priority] ?? 0) : 0;
+    const priority = visit.triage ? priorityFromTriage(visit.triage.priority) : 0;
     const ticket = await tx.queueTicket.create({ data: { sessionId, visitId, sequence: updated.lastNumber, priority } });
     await tx.queueStatusHistory.create({ data: { ticketId: ticket.id, toState: "WAITING", actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_ISSUED", entityType: "QueueTicket", entityId: ticket.id } });
@@ -37,8 +28,7 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
     await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
     const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: { select: { departmentId: true } } } });
     if (!ticket) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
-    if (!transitions[ticket.status]?.includes(nextStatus)) throw Object.assign(new Error("INVALID_QUEUE_TRANSITION"), { status: 409 });
-    if (["NO_SHOW", "SKIPPED", "CANCELLED", "ON_HOLD"].includes(nextStatus) && !reason?.trim()) throw Object.assign(new Error("TRANSITION_REASON_REQUIRED"), { status: 400 });
+    assertTransition(ticket.status,nextStatus,reason);
     const updated = await tx.queueTicket.update({
       where: { id: ticketId },
       data: {
