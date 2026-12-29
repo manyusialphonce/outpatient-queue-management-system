@@ -1,0 +1,173 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  RECEPTIONIST
+  DOCTOR
+  HOSPITAL_ADMIN
+  SUPER_ADMIN
+  TRIAGE_NURSE
+}
+
+enum TicketStatus {
+  WAITING
+  CALLED
+  IN_PROGRESS
+  PAUSED
+  COMPLETED
+  NO_SHOW
+  RECALLED
+  SKIPPED
+  CANCELLED
+  TRANSFERRED
+  ON_HOLD
+}
+
+enum SessionStatus {
+  OPEN
+  PAUSED
+  CLOSED
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  passwordHash String
+  fullName     String
+  role         UserRole
+  active       Boolean    @default(true)
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  assignments  DoctorAssignment[]
+  auditLogs    AuditLog[]
+}
+
+model Patient {
+  id          String        @id @default(cuid())
+  patientNo   String        @unique
+  fullName    String
+  dateOfBirth DateTime?
+  sex         String?
+  phone       String?
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  visits      PatientVisit[]
+}
+
+model PatientVisit {
+  id            String       @id @default(cuid())
+  patientId     String
+  patient       Patient      @relation(fields: [patientId], references: [id])
+  visitDate     DateTime     @default(now())
+  reason        String?
+  appointmentId String?      @unique
+  tickets       QueueTicket[]
+  createdAt     DateTime     @default(now())
+}
+
+model Appointment {
+  id          String   @id @default(cuid())
+  patientId   String
+  patient     Patient  @relation(fields: [patientId], references: [id])
+  departmentId String
+  scheduledAt DateTime
+  status      String   @default("SCHEDULED")
+  createdAt   DateTime @default(now())
+}
+
+model Department {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  users     User[]
+  sessions  QueueSession[]
+}
+
+model ConsultationRoom {
+  id           String     @id @default(cuid())
+  name         String
+  departmentId String
+  active       Boolean    @default(true)
+  sessions     QueueSession[]
+}
+
+model QueueSession {
+  id           String        @id @default(cuid())
+  departmentId String
+  department   Department    @relation(fields: [departmentId], references: [id])
+  roomId       String?
+  room         ConsultationRoom? @relation(fields: [roomId], references: [id])
+  sessionDate  DateTime      @default(now())
+  status       SessionStatus @default(OPEN)
+  lastNumber   Int           @default(0)
+  tickets      QueueTicket[]
+  createdAt    DateTime      @default(now())
+  @@index([departmentId, sessionDate, status])
+}
+
+model QueueTicket {
+  id             String       @id @default(cuid())
+  sessionId      String
+  session        QueueSession @relation(fields: [sessionId], references: [id])
+  visitId        String
+  visit          PatientVisit @relation(fields: [visitId], references: [id])
+  sequence       Int
+  status         TicketStatus @default(WAITING)
+  priority       Int          @default(0)
+  calledAt       DateTime?
+  startedAt      DateTime?
+  completedAt    DateTime?
+  transferFromId String?
+  transferReason String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  history        QueueStatusHistory[]
+  @@unique([sessionId, sequence])
+  @@index([sessionId, status, priority, sequence])
+}
+
+model QueueStatusHistory {
+  id        String       @id @default(cuid())
+  ticketId  String
+  ticket    QueueTicket  @relation(fields: [ticketId], references: [id])
+  fromState TicketStatus?
+  toState   TicketStatus
+  reason    String?
+  actorId   String?
+  createdAt DateTime     @default(now())
+}
+
+model DoctorAssignment {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id])
+  departmentId String
+  active       Boolean    @default(true)
+  @@unique([userId, departmentId])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+  @@index([entityType, entityId, createdAt])
+}
+
+model SystemSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
