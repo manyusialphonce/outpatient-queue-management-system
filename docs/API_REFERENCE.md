@@ -1,30 +1,51 @@
-# API Reference (implemented routes only)
+# API Reference — OQMS v1.0.0
 
-Base path: /api/v1. JSON responses use a data envelope for successful resource responses and an error code for failures.
-
-## Health
-- GET /health — service and database connectivity probe.
+All endpoints are versioned under `/api/v1`. Protected routes require an authenticated server-side session. State-changing browser requests must originate from the configured trusted origin.
 
 ## Authentication
-- POST /auth/login — validates credentials and establishes a server-managed session.
-- GET /auth/me — returns the authenticated user's safe profile.
-- POST /auth/logout — destroys the current session.
+- POST /auth/login — verify credentials and create a rotated session.
+- GET /auth/me — return current safe user profile.
+- POST /auth/logout — destroy session.
+- Session cookie: HttpOnly, SameSite=Lax, Secure in production.
 
-## Patients and appointments
-- POST /patients — receptionist or hospital admin registers a patient.
-- GET /patients?q=... — receptionist or hospital admin searches patient number, name or phone.
-- POST /appointments — creates an appointment for an existing patient and active department.
-- GET /appointments?departmentId=... — lists scheduled or arrived appointments.
-- POST /appointments/:appointmentId/check-in — atomically marks a scheduled appointment arrived and creates a visit.
-- POST /appointments/walk-in/visits — creates a walk-in visit for an existing patient.
+## Patients and visits (RECEPTIONIST, HOSPITAL_ADMIN)
+- POST /patients — register patient.
+- GET /patients?q=... — search by patient number, name or phone (minimum 2 characters).
+- POST /appointments — create appointment with patient, active department and scheduledAt.
+- GET /appointments — list scheduled and arrived appointments.
+- POST /appointments/:appointmentId/check-in — lock appointment, confirm arrival and create linked visit.
+- POST /appointments/walk-in/visits — create visit with patientId, active departmentId and optional reason.
 
 ## Queue
-- POST /queue/sessions — hospital admin creates a queue session for an active department and optional room.
-- GET /queue/sessions?departmentId=... — lists open or paused sessions; doctors must supply an assigned department.
-- PATCH /queue/sessions/:sessionId — hospital admin opens, pauses or closes a session through valid transitions.
-- POST /queue/tickets — receptionist or hospital admin issues a ticket.
-- GET /queue/sessions/:sessionId/tickets — receptionist, assigned doctor or hospital admin reads ticket state and sequence only.
-- PATCH /queue/tickets/:ticketId/status — doctor or hospital admin requests a validated transition.
-- POST /queue/tickets/:ticketId/transfer — doctor assigned to both source and destination departments, or hospital admin, transfers an in-progress ticket with a reason.
+- POST /queue/sessions — HOSPITAL_ADMIN creates session.
+- GET /queue/sessions?departmentId=... — list open/paused sessions; doctors must be assigned to requested department.
+- PATCH /queue/sessions/:sessionId — HOSPITAL_ADMIN pauses, resumes or closes session.
+- POST /queue/tickets — receptionist/admin allocates next ticket; PostgreSQL row lock and unique session/sequence constraint protect numbering. Visit department must match session department. Duplicate active tickets for a visit/session are rejected.
+- GET /queue/sessions/:sessionId/tickets — return queue identifiers, status and priority only.
+- PATCH /queue/tickets/:ticketId/status — doctor/admin validates a state transition; reason is required for NO_SHOW, SKIPPED, CANCELLED and ON_HOLD.
+- POST /queue/tickets/:ticketId/transfer — transfer in-progress ticket to open destination session with reason; source and destination ticket IDs are linked and audited.
 
-Triage, public display, reports, staff administration and full permission management are not implemented yet.
+## Administration
+- GET /admin/departments — list departments and aggregate operational counts.
+- POST /admin/departments — create department (HOSPITAL_ADMIN).
+- PATCH /admin/departments/:id — update department (HOSPITAL_ADMIN).
+- POST /admin/departments/:id/rooms — add consultation room (HOSPITAL_ADMIN).
+- GET /admin/users — list staff accounts within permitted platform/hospital scope.
+- POST /admin/users — create receptionist, doctor, hospital admin or triage nurse (role restrictions apply).
+- PATCH /admin/users/:id/active — activate/deactivate account (cannot deactivate current account).
+- POST /admin/display-devices — register public display device; secret token returned once.
+
+## Dashboard, reporting and triage
+- GET /dashboard/summary — role-scoped live aggregates.
+- GET /dashboard/activity — hospital/platform audit events for admins.
+- GET /reports/summary — date-filtered operational aggregates.
+- GET /reports/queue.csv — audited CSV export without patient identifiers.
+- GET /triage/pending — triage nurse pending visits (feature flag required).
+- POST /triage/assessments — nurse records protocol version, selected priority and optional observations (feature flag required).
+
+## Public display
+- GET /public-display/:deviceId — requires `Authorization: Bearer <device-token>`; returns ticket sequence/status, room and announcements only. Never returns patient identifiers.
+- Socket.IO rooms are department-scoped and require a valid staff session or display device token.
+
+## Error responses
+Common codes: AUTHENTICATION_REQUIRED, ACCOUNT_DISABLED, FORBIDDEN, VALIDATION_ERROR, INVALID_CREDENTIALS, RESOURCE_NOT_FOUND, DUPLICATE_RESOURCE, QUEUE_SESSION_NOT_OPEN, VISIT_DEPARTMENT_MISMATCH, VISIT_ALREADY_HAS_ACTIVE_TICKET, INVALID_QUEUE_TRANSITION, TRANSITION_REASON_REQUIRED, TRIAGE_FEATURE_DISABLED.

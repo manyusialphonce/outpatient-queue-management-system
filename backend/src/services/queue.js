@@ -18,6 +18,9 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
     if (!session || session.status !== "OPEN") throw Object.assign(new Error("QUEUE_SESSION_NOT_OPEN"), { status: 409 });
     const visit = await tx.patientVisit.findUnique({ where: { id: visitId }, include: { triage: true } });
     if (!visit) throw Object.assign(new Error("VISIT_NOT_FOUND"), { status: 404 });
+    if (visit.departmentId !== session.departmentId) throw Object.assign(new Error("VISIT_DEPARTMENT_MISMATCH"), { status: 409 });
+    const existingTicket = await tx.queueTicket.findFirst({ where: { sessionId, visitId, status: { notIn: ["CANCELLED", "TRANSFERRED"] } }, select: { id: true } });
+    if (existingTicket) throw Object.assign(new Error("VISIT_ALREADY_HAS_ACTIVE_TICKET"), { status: 409 });
     const updated = await tx.queueSession.update({ where: { id: sessionId }, data: { lastNumber: { increment: 1 } } });
     const priority = visit.triage ? ({ ROUTINE: 0, URGENT: 1, VERY_URGENT: 2, EMERGENCY: 3 }[visit.triage.priority] ?? 0) : 0;
     const ticket = await tx.queueTicket.create({ data: { sessionId, visitId, sequence: updated.lastNumber, priority } });
@@ -35,6 +38,7 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
     const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: { select: { departmentId: true } } } });
     if (!ticket) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
     if (!transitions[ticket.status]?.includes(nextStatus)) throw Object.assign(new Error("INVALID_QUEUE_TRANSITION"), { status: 409 });
+    if (["NO_SHOW", "SKIPPED", "CANCELLED", "ON_HOLD"].includes(nextStatus) && !reason?.trim()) throw Object.assign(new Error("TRANSITION_REASON_REQUIRED"), { status: 400 });
     const updated = await tx.queueTicket.update({
       where: { id: ticketId },
       data: {

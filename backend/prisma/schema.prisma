@@ -99,6 +99,8 @@ model PatientVisit {
   id String @id @default(cuid())
   patientId String
   patient Patient @relation(fields: [patientId], references: [id], onDelete: Restrict)
+  departmentId String
+  department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   appointmentId String? @unique
   appointment Appointment? @relation(fields: [appointmentId], references: [id], onDelete: Restrict)
   visitDate DateTime @default(now())
@@ -107,6 +109,7 @@ model PatientVisit {
   triage TriageAssessment?
   createdAt DateTime @default(now())
   @@index([patientId, visitDate])
+  @@index([departmentId, visitDate])
 }
 
 model Department {
@@ -117,6 +120,7 @@ model Department {
   users User[]
   assignments DoctorAssignment[]
   appointments Appointment[]
+  visits PatientVisit[]
   rooms ConsultationRoom[]
   sessions QueueSession[]
   shifts StaffShift[]

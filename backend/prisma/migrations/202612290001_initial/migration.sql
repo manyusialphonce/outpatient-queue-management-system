@@ -41,11 +41,12 @@ CREATE INDEX "Appointment_departmentId_scheduledAt_status_idx" ON "Appointment"(
 CREATE INDEX "Appointment_patientId_scheduledAt_idx" ON "Appointment"("patientId","scheduledAt");
 
 CREATE TABLE "PatientVisit" (
- "id" TEXT NOT NULL, "patientId" TEXT NOT NULL, "appointmentId" TEXT, "visitDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ "id" TEXT NOT NULL, "patientId" TEXT NOT NULL, "departmentId" TEXT NOT NULL, "appointmentId" TEXT, "visitDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
  "reason" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT "PatientVisit_pkey" PRIMARY KEY ("id")
 );
 CREATE UNIQUE INDEX "PatientVisit_appointmentId_key" ON "PatientVisit"("appointmentId");
 CREATE INDEX "PatientVisit_patientId_visitDate_idx" ON "PatientVisit"("patientId","visitDate");
+CREATE INDEX "PatientVisit_departmentId_visitDate_idx" ON "PatientVisit"("departmentId","visitDate");
 
 CREATE TABLE "ConsultationRoom" (
  "id" TEXT NOT NULL, "name" TEXT NOT NULL, "departmentId" TEXT NOT NULL, "active" BOOLEAN NOT NULL DEFAULT true,
@@ -137,6 +138,7 @@ ALTER TABLE "User" ADD CONSTRAINT "User_departmentId_fkey" FOREIGN KEY ("departm
 ALTER TABLE "Appointment" ADD CONSTRAINT "Appointment_patientId_fkey" FOREIGN KEY ("patientId") REFERENCES "Patient"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "Appointment" ADD CONSTRAINT "Appointment_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "PatientVisit" ADD CONSTRAINT "PatientVisit_patientId_fkey" FOREIGN KEY ("patientId") REFERENCES "Patient"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PatientVisit" ADD CONSTRAINT "PatientVisit_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "PatientVisit" ADD CONSTRAINT "PatientVisit_appointmentId_fkey" FOREIGN KEY ("appointmentId") REFERENCES "Appointment"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "ConsultationRoom" ADD CONSTRAINT "ConsultationRoom_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 ALTER TABLE "QueueSession" ADD CONSTRAINT "QueueSession_departmentId_fkey" FOREIGN KEY ("departmentId") REFERENCES "Department"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
