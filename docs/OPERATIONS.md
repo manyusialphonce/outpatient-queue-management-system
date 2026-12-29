@@ -46,7 +46,7 @@ Requirements: Node.js 22 LTS, npm and PostgreSQL 17.
 1. Create a PostgreSQL database and least-privilege application user.
 2. Copy `backend/.env.example` to `backend/.env`.
 3. Set `DATABASE_URL`, a unique `SESSION_SECRET` of at least 32 characters and `CORS_ORIGIN=http://localhost:5173`.
-4. Keep `TRIAGE_ENABLED=false` unless an authorised hospital protocol is approved.
+4. Keep `TRIAGE_ENABLED=false` unless an authorised hospital protocol is approved. If enabled, set `TRIAGE_PROTOCOL_VERSION` to the exact version identifier signed off by the hospital; assessments with another version are rejected.
 5. Initialise backend:
 
 ```bash
