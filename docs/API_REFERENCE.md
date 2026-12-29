@@ -53,7 +53,7 @@ All endpoints use the `/api/v1` prefix. Protected routes require a server-manage
 - GET /reports/departments — department ticket counts.
 - GET /reports/queue.csv — audited CSV export without patient identifiers.
 - GET /triage/pending — triage nurse pending visits (feature flag required).
-- POST /triage/assessments — nurse records protocol version and selected priority (feature flag required).
+- POST /triage/assessments — nurse records protocol version and selected priority (feature flag and exact `TRIAGE_PROTOCOL_VERSION` configuration required).
 
 ## Public display and realtime
 - GET /public-display/:deviceId — requires `Authorization: Bearer <device-token>`; returns ticket numbers/status, room and announcements only.

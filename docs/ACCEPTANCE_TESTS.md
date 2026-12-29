@@ -35,7 +35,7 @@ These are required acceptance cases. A case is not marked passed until it is exe
 ## Triage and public display
 1. Triage endpoints reject access while feature flag is false.
 2. When enabled, triage nurse can access only own department's pending visits.
-3. Assessment requires approved protocol version and nurse-selected priority.
+3. Assessment requires the exact configured approved protocol version and nurse-selected priority; mismatched or unconfigured protocol versions are rejected.
 4. Triage priority influences queue ordering without making a diagnosis.
 5. Invalid/revoked display token is rejected.
 6. Display API and Socket.IO never expose patient identifiers.

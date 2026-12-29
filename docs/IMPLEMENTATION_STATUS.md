@@ -20,7 +20,7 @@
 | Queue state machine | PARTIAL | Validated transitions, row locks, required reasons and audit history |
 | Queue transfer | PARTIAL | Linked source/destination ticket transaction and department-scope checks; UI confirmation prompt needs refinement |
 | Department / room / staff administration | PARTIAL | Department, room, staff account, activation, shift and display-device API foundations |
-| Triage | PARTIAL | Protocol-gated assessment API and nurse workspace; disabled by default pending approved clinical protocol |
+| Triage | PARTIAL | Protocol-gated assessment API, exact approved protocol-version enforcement and nurse workspace; disabled by default pending hospital approval |
 | Public display | PARTIAL | One-time device token, hash-at-rest, bearer API, privacy-safe bilingual TV display and scoped Socket.IO events |
 | Reports | PARTIAL | Database aggregates and audited CSV export; PDF and richer analytics remain |
 | Real-time updates | PARTIAL | Authenticated department-scoped Socket.IO and frontend refresh events; reconnect/load testing remains |

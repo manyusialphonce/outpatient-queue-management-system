@@ -14,7 +14,7 @@ The workspace navigation and key dashboard labels support English/Kiswahili swit
 - **HOSPITAL_ADMIN:** departments, rooms, staff, queue sessions, reports, public display devices and hospital audit.
 - **RECEPTIONIST:** patient registration/search, appointment creation, arrival confirmation, walk-in visits and ticket issue.
 - **DOCTOR:** assigned-department queue worklist, call/start/pause/complete/no-show and controlled transfer.
-- **TRIAGE_NURSE:** protocol-governed assessment only when `TRIAGE_ENABLED=true`; disabled by default.
+- **TRIAGE_NURSE:** protocol-governed assessment only when `TRIAGE_ENABLED=true`; disabled by default and requires the hospital-approved `TRIAGE_PROTOCOL_VERSION` when enabled.
 - **PUBLIC DISPLAY:** device-token authenticated read-only TV view. Shows ticket numbers, room and announcements only, never patient names or contact details.
 
 ## Technology
