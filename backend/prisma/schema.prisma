@@ -60,6 +60,7 @@ model Patient {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   visits      PatientVisit[]
+  appointments Appointment[]
 }
 
 model PatientVisit {
@@ -74,13 +75,14 @@ model PatientVisit {
 }
 
 model Appointment {
-  id          String   @id @default(cuid())
-  patientId   String
-  patient     Patient  @relation(fields: [patientId], references: [id])
+  id           String   @id @default(cuid())
+  patientId    String
+  patient      Patient  @relation(fields: [patientId], references: [id])
   departmentId String
-  scheduledAt DateTime
-  status      String   @default("SCHEDULED")
-  createdAt   DateTime @default(now())
+  scheduledAt  DateTime
+  status       String   @default("SCHEDULED")
+  createdAt    DateTime @default(now())
+  @@index([departmentId, scheduledAt, status])
 }
 
 model Department {
