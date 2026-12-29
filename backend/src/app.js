@@ -3,7 +3,7 @@ import session from "express-session";
 import connectPgSimple from "connect-pg-simple";
 import cors from "cors";
 import helmet from "helmet";
-import rateLimit from "express-rate-limit";
+import { rateLimit } from "express-rate-limit";
 import healthRouter from "./routes/health.js";
 import authRouter from "./routes/auth.js";
 import patientRouter from "./routes/patients.js";
