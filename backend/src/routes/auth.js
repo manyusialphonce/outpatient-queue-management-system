@@ -1,16 +1,18 @@
 import { Router } from "express";
+import rateLimit from "express-rate-limit";
 import argon2 from "argon2";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { requireAuth } from "../middleware/auth.js";
 
 const router = Router();
+const loginLimit = rateLimit({ windowMs: 15 * 60_000, limit: 10, standardHeaders: "draft-8", legacyHeaders: false });
 const loginSchema = z.object({
   email: z.string().trim().email().max(254).transform(value => value.toLowerCase()),
   password: z.string().min(1).max(256)
 });
 
-router.post("/login", async (req, res, next) => {
+router.post("/login", loginLimit, async (req, res, next) => {
   try {
     const { email, password } = loginSchema.parse(req.body);
     const user = await prisma.user.findUnique({ where: { email } });
