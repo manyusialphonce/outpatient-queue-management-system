@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import argon2 from "argon2";
+import request from "supertest";
+import { app } from "../src/app.js";
+import { prisma } from "../src/db.js";
+
+test("seeded role permissions are enforced by the API",async()=>{
+ const suffix=randomUUID();
+ const password="OQMS-Test-Password-2026!";
+ const passwordHash=await argon2.hash(password);
+ const roles=["SUPER_ADMIN","HOSPITAL_ADMIN","RECEPTIONIST","DOCTOR","TRIAGE_NURSE"];
+ const users=[];
+ try{
+  for(const role of roles){
+   users.push(await prisma.user.create({data:{email:role.toLowerCase()+"-"+suffix+"@example.test",fullName:"OQMS "+role,passwordHash,role,active:true},select:{id:true,email:true,role:true}}));
+  }
+  const agents={};
+  for(const user of users){
+   const agent=request.agent(app);
+   const login=await agent.post("/api/v1/auth/login").send({email:user.email,password});
+   assert.equal(login.status,200,roleMessage(user.role,"login"));
+   agents[user.role]=agent;
+  }
+  const receptionistPatients=await agents.RECEPTIONIST.get("/api/v1/patients?q=unmatched-test-patient");
+  assert.equal(receptionistPatients.status,200,"receptionist should have PATIENTS_READ");
+  assert.ok(Array.isArray(receptionistPatients.body.data));
+  for(const role of ["SUPER_ADMIN","DOCTOR","TRIAGE_NURSE"]){
+   const response=await agents[role].get("/api/v1/patients?q=unmatched-test-patient");
+   assert.equal(response.status,403,role+" must not have PATIENTS_READ");
+   assert.equal(response.body.error,"PERMISSION_REQUIRED");
+  }
+  const superUsers=await agents.SUPER_ADMIN.get("/api/v1/admin/users");
+  assert.equal(superUsers.status,200,"Super Admin should have PLATFORM_USERS_MANAGE");
+  const receptionistAdmin=await agents.RECEPTIONIST.get("/api/v1/admin/users");
+  assert.equal(receptionistAdmin.status,403);
+  await Promise.all(Object.values(agents).map(agent=>agent.post("/api/v1/auth/logout")));
+ }finally{
+  await prisma.user.deleteMany({where:{id:{in:users.map(user=>user.id)}}});
+ }
+});
+
+function roleMessage(role,action){return role+" should be able to "+action;}
