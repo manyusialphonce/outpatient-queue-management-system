@@ -30,7 +30,7 @@
 
 ## Verification
 
-- Backend unit/API/permission/timezone/queue-concurrency tests are in the CI suite.
+- Backend unit/API/permission/timezone/queue-concurrency/patient-duplicate-merge tests are in the CI suite (14 tests passed on the duplicate-merge commit).
 - Frontend production build is checked in CI.
 - Docker Compose configuration and backend/frontend image builds are checked in CI.
 - Do not treat a queued or running workflow as passed. Check the latest run attached to the current main commit before release.
@@ -38,10 +38,10 @@
 
 ## Outstanding release blockers
 
-1. Patient duplicate detection, review and safe merge workflow.
+1. Additional duplicate-record edge-case tests, including repeated/reversed flags and merge conflicts.
 2. Full object-level RBAC/IDOR audit across every resource and route.
 3. Complete CSRF security review and automated abuse tests; the current origin/Sec-Fetch-Site guard is only a baseline.
-4. Appointment race tests, queue transfer integration tests and broader admin/API integration coverage.
+4. Appointment race tests, queue transfer integration tests and broader admin/API integration coverage; current suite includes queue concurrency, permission boundaries and duplicate merge tests.
 5. Playwright tests for all six workspaces and critical patient/queue journeys.
 6. Password reset/account recovery and explicit session invalidation when roles/accounts change.
 7. Administrative UI for reviewing and editing role-permission grants.
