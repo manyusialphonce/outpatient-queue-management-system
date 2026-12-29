@@ -8,6 +8,8 @@ All permissions are enforced by the backend through the seeded Permission and Ro
 | Hospital staff accounts | Limited platform setup | Yes | No | No | No | No |
 | Hospital departments and rooms | No | Yes | No | No | No | No |
 | Patient register/search | No | Yes | Yes | No | Protocol-scoped assessment only | No |
+| Flag possible duplicate | No | Yes | Yes | No | No | No |
+| Review/merge duplicate patient records | No | Yes | No | No | No | No |
 | Appointment create/list/check-in | No | Yes | Yes | No | No | No |
 | Walk-in visit creation | No | Yes | Yes | No | No | No |
 | Queue session create/pause/resume/close | No | Yes | Read | No | No | No |

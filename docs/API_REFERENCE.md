@@ -9,7 +9,8 @@ All endpoints use the `/api/v1` prefix. Protected routes require a server-manage
 
 ## Patient registry and visits (RECEPTIONIST, HOSPITAL_ADMIN)
 - POST /patients — register patient.
-- GET /patients?q=... — search patient number, name or phone (minimum 2 characters).
+- GET /patients?q=... — search active patient number, name or phone (minimum 2 characters).
+- POST /patients/:id/duplicate-flags — receptionist or hospital admin flags a possible duplicate with a reason.
 - POST /appointments — create appointment for patient and active department.
 - GET /appointments — list scheduled and arrived appointments.
 - POST /appointments/:appointmentId/check-in — lock appointment, confirm arrival and create department-bound visit.
@@ -30,6 +31,8 @@ All endpoints use the `/api/v1` prefix. Protected routes require a server-manage
 - POST /admin/departments — create department (HOSPITAL_ADMIN).
 - PATCH /admin/departments/:id — update department (HOSPITAL_ADMIN).
 - POST /admin/departments/:id/rooms — add consultation room.
+- GET /admin/patient-duplicate-flags — hospital admin lists open duplicate flags.
+- PATCH /admin/patient-duplicate-flags/:id — dismiss a flag or merge the candidate into the canonical patient, reassigning appointment and visit history.
 - GET /admin/users — list staff accounts in permitted scope.
 - POST /admin/users — create staff account; SUPER_ADMIN can create HOSPITAL_ADMIN.
 - PATCH /admin/users/:id — change role or department and reflect current database scope on the next protected request.

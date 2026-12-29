@@ -9,12 +9,13 @@ const patientInput = z.object({
   fullName: z.string().trim().min(2).max(160),
   dateOfBirth: z.preprocess(value => value === "" ? undefined : value, z.coerce.date().optional()),
   sex: z.enum(["FEMALE", "MALE", "OTHER", "UNSPECIFIED"]).optional(),
-  phone: z.string().trim().max(32).optional()
+  phone: z.preprocess(value => value === "" ? undefined : value, z.string().trim().max(32).optional())
 });
 router.post("/", requirePermission("PATIENTS_WRITE"), async (req, res, next) => {
   try {
     const input = patientInput.parse(req.body);
-    const possibleDuplicates = await prisma.patient.findMany({ where: { active: true, mergedIntoId: null, fullName: { equals: input.fullName, mode: "insensitive" }, ...(input.dateOfBirth ? { dateOfBirth: input.dateOfBirth } : {}) }, take: 5, select: { id: true, patientNo: true, fullName: true, dateOfBirth: true, phone: true } });
+    const duplicateMatch = input.dateOfBirth ? { fullName: { equals: input.fullName, mode: "insensitive" }, dateOfBirth: input.dateOfBirth } : input.phone ? { fullName: { equals: input.fullName, mode: "insensitive" }, phone: input.phone } : null;
+    const possibleDuplicates = duplicateMatch ? await prisma.patient.findMany({ where: { active: true, mergedIntoId: null, ...duplicateMatch }, take: 5, select: { id: true, patientNo: true, fullName: true, dateOfBirth: true, phone: true } }) : [];
     if (possibleDuplicates.length) return res.status(409).json({ error: "POSSIBLE_DUPLICATE_PATIENT", candidates: possibleDuplicates });
     const patient = await prisma.patient.create({ data: input, select: { id: true, patientNo: true, fullName: true, dateOfBirth: true, sex: true, phone: true, createdAt: true } });
     await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "PATIENT_REGISTERED", entityType: "Patient", entityId: patient.id } });

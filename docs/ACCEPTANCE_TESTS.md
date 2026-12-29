@@ -17,7 +17,10 @@ These are required acceptance cases. A case is not marked passed until it is exe
 ## Patient and appointment workflow
 1. Receptionist registers patient with unique patient number.
 2. Duplicate patient number is rejected without data loss.
-3. Appointment can only reference an existing patient and active department.
+3. Patient creation checks possible duplicates using name plus date of birth or phone.
+4. Receptionist can flag a possible duplicate; Hospital Admin can dismiss or merge it.
+5. A merge moves appointment and visit history to the canonical patient and marks the candidate inactive without deleting the historical record.
+6. Appointment can only reference an existing patient and active department.
 4. Appointment arrival is confirmed once; concurrent duplicate check-in does not create duplicate visit.
 5. Walk-in visit requires existing patient and active department.
 6. Visit is routed only to a queue session in the same department.

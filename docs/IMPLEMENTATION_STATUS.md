@@ -13,7 +13,7 @@
 | Authentication | PARTIAL | Argon2id, session ID rotation, PostgreSQL session store, login throttling, logout and active-account checks; password recovery and explicit session invalidation remain |
 | Permission catalogue | PARTIAL | Database-backed Permission/RolePermission models, seed script and route-level permission middleware; no administrative UI for editing grants yet |
 | RBAC / department scope | PARTIAL | Server permission gates, doctor department checks, public device scope and Super Admin patient-data separation; full object-level IDOR audit remains |
-| Patient registration/search | PARTIAL | Receptionist/admin endpoints and UI; duplicate review/merge remains |
+| Patient registration/search | PARTIAL | Receptionist/admin endpoints, possible-duplicate detection, flagging and history-preserving admin merge UI; full IDOR and edge-case testing remains |
 | Appointment workflow | PARTIAL | Create/list, locked arrival confirmation, linked visit, cancellation/no-show endpoint and UI; race-condition integration tests remain |
 | Walk-in workflow | PARTIAL | Department-bound walk-in visit and queue ticket issue UI |
 | Queue allocation | PARTIAL | Tanzania-day unique department/room session key, PostgreSQL row lock, serializable transaction with retry, unique session/sequence and duplicate active ticket check |
