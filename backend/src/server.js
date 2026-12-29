@@ -1,10 +1,12 @@
 import "dotenv/config";
 import { createServer } from "node:http";
-import { app } from "./app.js";
+import { app, sessionMiddleware } from "./app.js";
+import { attachRealtime } from "./realtime.js";
 import { prisma } from "./db.js";
 
 const port = Number(process.env.PORT || 4000);
 const server = createServer(app);
+attachRealtime(server,sessionMiddleware);
 server.listen(port, () => console.log(`OQMS API listening on :${port}`));
 
 async function shutdown(signal) {

@@ -1,0 +1,39 @@
+import { Server } from "socket.io";
+import { createHash } from "node:crypto";
+import { prisma } from "./db.js";
+let io;
+export function attachRealtime(server,sessionMiddleware){
+ io=new Server(server,{cors:{origin:process.env.CORS_ORIGIN?.split(",")??"http://localhost:5173",credentials:true}});
+ io.engine.use(sessionMiddleware);
+ io.use(async(socket,next)=>{
+  try{
+   const token=socket.handshake.auth?.displayToken;
+   if(token){
+    const tokenHash=createHash("sha256").update(String(token)).digest("hex");
+    const device=await prisma.publicDisplayDevice.findUnique({where:{tokenHash}});
+    if(!device?.active)return next(new Error("DISPLAY_DEVICE_UNAUTHORIZED"));
+    socket.data.display=true;socket.data.departmentIds=[device.departmentId];return next();
+   }
+   const user=socket.request.session?.user;
+   if(!user?.active)return next(new Error("AUTHENTICATION_REQUIRED"));
+   socket.data.user=user;
+   if(user.role==="DOCTOR"){
+    const assignments=await prisma.doctorAssignment.findMany({where:{userId:user.id,active:true},select:{departmentId:true}});
+    socket.data.departmentIds=assignments.map(x=>x.departmentId);
+   }else if(user.role==="HOSPITAL_ADMIN"||user.role==="RECEPTIONIST"){
+    socket.data.departmentIds=user.departmentId?[user.departmentId]:(await prisma.department.findMany({where:{active:true},select:{id:true}})).map(x=>x.id);
+   }else if(user.role==="TRIAGE_NURSE"&&process.env.TRIAGE_ENABLED==="true"){
+    socket.data.departmentIds=user.departmentId?[user.departmentId]:[];
+   }else socket.data.departmentIds=[];
+   next();
+  }catch(error){next(error);}
+ });
+ io.on("connection",socket=>{
+  for(const id of socket.data.departmentIds||[])socket.join("oqms:department:"+id);
+  socket.emit("oqms:connected",{display:Boolean(socket.data.display)});
+ });
+ return io;
+}
+export function publishQueueUpdate(departmentId,event,data){
+ if(io&&departmentId)io.to("oqms:department:"+departmentId).emit(event,data);
+}

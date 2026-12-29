@@ -1,4 +1,5 @@
 import { prisma } from "../db.js";
+import { publishQueueUpdate } from "../realtime.js";
 
 const transitions = {
   WAITING: ["CALLED", "CANCELLED", "ON_HOLD", "SKIPPED"],
@@ -11,7 +12,7 @@ const transitions = {
 };
 
 export async function issueTicket({ sessionId, visitId, actorId }) {
-  return prisma.$transaction(async tx => {
+  const result = await prisma.$transaction(async tx => {
     const sessions = await tx.$queryRaw`SELECT id, status FROM "QueueSession" WHERE id = ${sessionId} FOR UPDATE`;
     const session = sessions[0];
     if (!session || session.status !== "OPEN") throw Object.assign(new Error("QUEUE_SESSION_NOT_OPEN"), { status: 409 });
@@ -22,12 +23,14 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
     const ticket = await tx.queueTicket.create({ data: { sessionId, visitId, sequence: updated.lastNumber, priority } });
     await tx.queueStatusHistory.create({ data: { ticketId: ticket.id, toState: "WAITING", actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_ISSUED", entityType: "QueueTicket", entityId: ticket.id } });
-    return ticket;
+    return { ticket, departmentId: session.id ? (await tx.queueSession.findUnique({ where: { id: sessionId }, select: { departmentId: true } })).departmentId : null };
   }, { isolationLevel: "Serializable" });
+  publishQueueUpdate(result.departmentId,"queue:updated",{ticketId:result.ticket.id,status:result.ticket.status});
+  return result.ticket;
 }
 
 export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason }) {
-  return prisma.$transaction(async tx => {
+  const result = await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
     const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId } });
     if (!ticket) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
@@ -48,7 +51,7 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
 }
 
 export async function transferTicket({ ticketId, destinationSessionId, reason, actorId }) {
-  return prisma.$transaction(async tx => {
+  const result = await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
     const source = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: true } });
     if (!source) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
@@ -67,6 +70,9 @@ export async function transferTicket({ ticketId, destinationSessionId, reason, a
       { ticketId: target.id, toState: "WAITING", reason: `Transferred from ticket ${source.id}`, actorId }
     ] });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_TRANSFERRED", entityType: "QueueTicket", entityId: source.id, metadata: { destinationTicketId: target.id, destinationSessionId, reason } } });
-    return { source: updatedSource, destination: target };
+    return { source: updatedSource, destination: target, sourceDepartmentId: source.session.departmentId, destinationDepartmentId: (await tx.queueSession.findUnique({ where: { id: destinationSessionId }, select: { departmentId: true } })).departmentId };
   }, { isolationLevel: "Serializable" });
+  publishQueueUpdate(result.sourceDepartmentId,"queue:updated",{ticketId:result.source.id,status:result.source.status});
+  publishQueueUpdate(result.destinationDepartmentId,"queue:updated",{ticketId:result.destination.id,status:result.destination.status});
+  return {source:result.source,destination:result.destination};
 }
