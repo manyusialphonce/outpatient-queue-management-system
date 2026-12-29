@@ -9,12 +9,12 @@
 | PostgreSQL/Prisma data model | NEEDS VERIFICATION | Initial schema committed; run Prisma validation and create reviewed migrations |
 | Queue number allocation | PARTIAL | Transactional row lock and unique session/sequence constraint implemented; concurrency integration tests required |
 | Queue state transitions | PARTIAL | Initial transition service and unit tests; role/action policy tests required |
-| Authentication | PARTIAL | Argon2id password verification, login/logout/me routes, PostgreSQL session store and login rate limit added; CSRF and end-to-end tests remain |
+| Authentication | PARTIAL | Argon2id login, logout/me routes, PostgreSQL session store and login rate limit; CSRF and end-to-end tests remain |
 | Initial administrator provisioning | PARTIAL | Environment-driven one-time bootstrap script; operational runbook and tested deployment required |
 | RBAC and department scope | PARTIAL | Basic role middleware and doctor department checks; permission model and full IDOR audit required |
-| Patient registration/search | PARTIAL | Authenticated receptionist/admin API; duplicate review, pagination and workflow UI remain |
-| Appointment arrival | MISSING | Schema exists; appointment and check-in endpoints remain |
-| Queue session administration | MISSING | Session creation, pause/resume/close APIs and UI remain |
+| Patient registration/search | PARTIAL | Authenticated receptionist/admin API; duplicate review, pagination and UI remain |
+| Appointment and walk-in check-in | PARTIAL | Appointment creation/list, atomic arrival confirmation and walk-in visit API added; workflow UI and tests remain |
+| Queue session administration | PARTIAL | Admin create/list/pause/resume/close endpoints added; lifecycle and authorization tests remain |
 | Queue transfer | MISSING | Must preserve source ticket and link destination ticket with reason and audit |
 | Triage | MISSING | Feature flag planned; disabled by default |
 | Public display | MISSING | Privacy-safe read-only device authentication and live display required |

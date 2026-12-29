@@ -7,6 +7,52 @@ import { changeTicketStatus, issueTicket } from "../services/queue.js";
 const router = Router();
 router.use(requireAuth);
 
+router.post("/sessions", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) => {
+  try {
+    const input = z.object({ departmentId: z.string().min(1), roomId: z.string().min(1).optional() }).parse(req.body);
+    const department = await prisma.department.findFirst({ where: { id: input.departmentId, active: true } });
+    if (!department) return res.status(404).json({ error: "ACTIVE_DEPARTMENT_NOT_FOUND" });
+    if (input.roomId) {
+      const room = await prisma.consultationRoom.findFirst({ where: { id: input.roomId, departmentId: input.departmentId, active: true } });
+      if (!room) return res.status(404).json({ error: "ACTIVE_ROOM_NOT_FOUND_IN_DEPARTMENT" });
+    }
+    const session = await prisma.queueSession.create({ data: input });
+    await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "QUEUE_SESSION_CREATED", entityType: "QueueSession", entityId: session.id } });
+    res.status(201).json({ data: session });
+  } catch (error) { next(error); }
+});
+
+router.get("/sessions", allowRoles("RECEPTIONIST", "DOCTOR", "HOSPITAL_ADMIN"), async (req, res, next) => {
+  try {
+    const departmentId = z.string().min(1).optional().parse(req.query.departmentId);
+    const user = req.session.user;
+    if (user.role === "DOCTOR") {
+      if (!departmentId) return res.status(400).json({ error: "DEPARTMENT_ID_REQUIRED" });
+      const assignment = await prisma.doctorAssignment.findFirst({ where: { userId: user.id, departmentId, active: true } });
+      if (!assignment) return res.status(403).json({ error: "DEPARTMENT_SCOPE_REQUIRED" });
+    }
+    const sessions = await prisma.queueSession.findMany({
+      where: { ...(departmentId ? { departmentId } : {}), status: { in: ["OPEN", "PAUSED"] } },
+      orderBy: { sessionDate: "desc" }, take: 50,
+      select: { id: true, departmentId: true, roomId: true, sessionDate: true, status: true, lastNumber: true }
+    });
+    res.json({ data: sessions });
+  } catch (error) { next(error); }
+});
+
+router.patch("/sessions/:sessionId", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) => {
+  try {
+    const { status } = z.object({ status: z.enum(["OPEN", "PAUSED", "CLOSED"]) }).parse(req.body);
+    const existing = await prisma.queueSession.findUnique({ where: { id: req.params.sessionId } });
+    if (!existing) return res.status(404).json({ error: "SESSION_NOT_FOUND" });
+    const allowed = { OPEN: ["PAUSED", "CLOSED"], PAUSED: ["OPEN", "CLOSED"], CLOSED: [] };
+    if (!allowed[existing.status].includes(status)) return res.status(409).json({ error: "INVALID_SESSION_TRANSITION" });
+    const updated = await prisma.queueSession.update({ where: { id: existing.id }, data: { status } });
+    await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "QUEUE_SESSION_STATUS_CHANGED", entityType: "QueueSession", entityId: updated.id, metadata: { from: existing.status, to: status } } });
+    res.json({ data: updated });
+  } catch (error) { next(error); }
+});
+
 router.post("/tickets", allowRoles("RECEPTIONIST", "HOSPITAL_ADMIN"), async (req, res, next) => {
   try {
     const input = z.object({ sessionId: z.string().min(1), visitId: z.string().min(1) }).parse(req.body);

@@ -1,0 +1,71 @@
+import { Router } from "express";
+import { z } from "zod";
+import { prisma } from "../db.js";
+import { allowRoles, requireAuth } from "../middleware/auth.js";
+
+const router = Router();
+router.use(requireAuth, allowRoles("RECEPTIONIST", "HOSPITAL_ADMIN"));
+
+router.post("/", async (req, res, next) => {
+  try {
+    const input = z.object({
+      patientId: z.string().min(1),
+      departmentId: z.string().min(1),
+      scheduledAt: z.coerce.date()
+    }).parse(req.body);
+    const [patient, department] = await Promise.all([
+      prisma.patient.findUnique({ where: { id: input.patientId }, select: { id: true } }),
+      prisma.department.findFirst({ where: { id: input.departmentId, active: true }, select: { id: true } })
+    ]);
+    if (!patient) return res.status(404).json({ error: "PATIENT_NOT_FOUND" });
+    if (!department) return res.status(404).json({ error: "ACTIVE_DEPARTMENT_NOT_FOUND" });
+    const appointment = await prisma.appointment.create({ data: input });
+    await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "APPOINTMENT_CREATED", entityType: "Appointment", entityId: appointment.id } });
+    res.status(201).json({ data: appointment });
+  } catch (error) { next(error); }
+});
+
+router.get("/", async (req, res, next) => {
+  try {
+    const departmentId = z.string().min(1).optional().parse(req.query.departmentId);
+    const where = { ...(departmentId ? { departmentId } : {}), status: { in: ["SCHEDULED", "ARRIVED"] } };
+    const appointments = await prisma.appointment.findMany({
+      where, orderBy: { scheduledAt: "asc" }, take: 100,
+      select: { id: true, patientId: true, departmentId: true, scheduledAt: true, status: true, patient: { select: { patientNo: true, fullName: true } } }
+    });
+    res.json({ data: appointments });
+  } catch (error) { next(error); }
+});
+
+router.post("/:appointmentId/check-in", async (req, res, next) => {
+  try {
+    const visit = await prisma.$transaction(async tx => {
+      const appointment = await tx.appointment.findUnique({ where: { id: req.params.appointmentId } });
+      if (!appointment) throw Object.assign(new Error("APPOINTMENT_NOT_FOUND"), { status: 404 });
+      if (appointment.status !== "SCHEDULED") throw Object.assign(new Error("APPOINTMENT_NOT_CHECK_IN_ELIGIBLE"), { status: 409 });
+      const updated = await tx.appointment.update({
+        where: { id: appointment.id }, data: { status: "ARRIVED" }
+      });
+      const createdVisit = await tx.patientVisit.create({
+        data: { patientId: appointment.patientId, appointmentId: appointment.id }
+      });
+      await tx.auditLog.create({
+        data: { actorId: req.session.user.id, action: "APPOINTMENT_CHECKED_IN", entityType: "Appointment", entityId: appointment.id }
+      });
+      return { appointment: updated, visit: createdVisit };
+    });
+    res.status(201).json({ data: visit });
+  } catch (error) { next(error); }
+});
+
+router.post("/walk-in/visits", async (req, res, next) => {
+  try {
+    const input = z.object({ patientId: z.string().min(1), reason: z.string().trim().max(500).optional() }).parse(req.body);
+    const patient = await prisma.patient.findUnique({ where: { id: input.patientId }, select: { id: true } });
+    if (!patient) return res.status(404).json({ error: "PATIENT_NOT_FOUND" });
+    const visit = await prisma.patientVisit.create({ data: input });
+    await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "WALK_IN_VISIT_CREATED", entityType: "PatientVisit", entityId: visit.id } });
+    res.status(201).json({ data: visit });
+  } catch (error) { next(error); }
+});
+export default router;
