@@ -43,12 +43,16 @@ router.get("/sessions", allowRoles("RECEPTIONIST", "DOCTOR", "HOSPITAL_ADMIN"), 
 router.patch("/sessions/:sessionId", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) => {
   try {
     const { status } = z.object({ status: z.enum(["OPEN", "PAUSED", "CLOSED"]) }).parse(req.body);
-    const existing = await prisma.queueSession.findUnique({ where: { id: req.params.sessionId } });
-    if (!existing) return res.status(404).json({ error: "SESSION_NOT_FOUND" });
-    const allowed = { OPEN: ["PAUSED", "CLOSED"], PAUSED: ["OPEN", "CLOSED"], CLOSED: [] };
-    if (!allowed[existing.status].includes(status)) return res.status(409).json({ error: "INVALID_SESSION_TRANSITION" });
-    const updated = await prisma.queueSession.update({ where: { id: existing.id }, data: { status } });
-    await prisma.auditLog.create({ data: { actorId: req.session.user.id, action: "QUEUE_SESSION_STATUS_CHANGED", entityType: "QueueSession", entityId: updated.id, metadata: { from: existing.status, to: status } } });
+    const updated = await prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM "QueueSession" WHERE id = ${req.params.sessionId} FOR UPDATE`;
+      const existing = await tx.queueSession.findUnique({ where: { id: req.params.sessionId } });
+      if (!existing) throw Object.assign(new Error("SESSION_NOT_FOUND"), { status: 404 });
+      const allowed = { OPEN: ["PAUSED", "CLOSED"], PAUSED: ["OPEN", "CLOSED"], CLOSED: [] };
+      if (!allowed[existing.status].includes(status)) throw Object.assign(new Error("INVALID_SESSION_TRANSITION"), { status: 409 });
+      const changed = await tx.queueSession.update({ where: { id: existing.id }, data: { status } });
+      await tx.auditLog.create({ data: { actorId: req.session.user.id, action: "QUEUE_SESSION_STATUS_CHANGED", entityType: "QueueSession", entityId: changed.id, metadata: { from: existing.status, to: status } } });
+      return changed;
+    });
     res.json({ data: updated });
   } catch (error) { next(error); }
 });
