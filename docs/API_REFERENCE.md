@@ -25,8 +25,6 @@ Base path: /api/v1. JSON responses use a data envelope for successful resource r
 - POST /queue/tickets — receptionist or hospital admin issues a ticket.
 - GET /queue/sessions/:sessionId/tickets — receptionist, assigned doctor or hospital admin reads ticket state and sequence only.
 - PATCH /queue/tickets/:ticketId/status — doctor or hospital admin requests a validated transition.
+- POST /queue/tickets/:ticketId/transfer — doctor assigned to both source and destination departments, or hospital admin, transfers an in-progress ticket with a reason.
 
-## Error codes
-AUTHENTICATION_REQUIRED, FORBIDDEN, VALIDATION_ERROR, INVALID_CREDENTIALS, PATIENT_NOT_FOUND, APPOINTMENT_NOT_FOUND, QUEUE_SESSION_NOT_OPEN, INVALID_QUEUE_TRANSITION and INTERNAL_SERVER_ERROR.
-
-Triage, transfer, public display, reports, staff administration and full permission management are not implemented yet.
+Triage, public display, reports, staff administration and full permission management are not implemented yet.

@@ -7,11 +7,7 @@ const transitions = {
   PAUSED: ["IN_PROGRESS", "CANCELLED"],
   RECALLED: ["CALLED", "NO_SHOW", "WAITING"],
   ON_HOLD: ["WAITING", "CANCELLED"],
-  NO_SHOW: [],
-  SKIPPED: [],
-  COMPLETED: [],
-  CANCELLED: [],
-  TRANSFERRED: []
+  NO_SHOW: [], SKIPPED: [], COMPLETED: [], CANCELLED: [], TRANSFERRED: []
 };
 
 export async function issueTicket({ sessionId, visitId, actorId }) {
@@ -22,9 +18,7 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
     const visit = await tx.patientVisit.findUnique({ where: { id: visitId } });
     if (!visit) throw Object.assign(new Error("VISIT_NOT_FOUND"), { status: 404 });
     const updated = await tx.queueSession.update({ where: { id: sessionId }, data: { lastNumber: { increment: 1 } } });
-    const ticket = await tx.queueTicket.create({
-      data: { sessionId, visitId, sequence: updated.lastNumber }
-    });
+    const ticket = await tx.queueTicket.create({ data: { sessionId, visitId, sequence: updated.lastNumber } });
     await tx.queueStatusHistory.create({ data: { ticketId: ticket.id, toState: "WAITING", actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_ISSUED", entityType: "QueueTicket", entityId: ticket.id } });
     return ticket;
@@ -35,9 +29,7 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
   return prisma.$transaction(async tx => {
     const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId } });
     if (!ticket) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
-    if (!transitions[ticket.status]?.includes(nextStatus)) {
-      throw Object.assign(new Error("INVALID_QUEUE_TRANSITION"), { status: 409 });
-    }
+    if (!transitions[ticket.status]?.includes(nextStatus)) throw Object.assign(new Error("INVALID_QUEUE_TRANSITION"), { status: 409 });
     const updated = await tx.queueTicket.update({
       where: { id: ticketId },
       data: {
@@ -51,4 +43,27 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_STATUS_CHANGED", entityType: "QueueTicket", entityId: ticketId, metadata: { from: ticket.status, to: nextStatus, reason } } });
     return updated;
   });
+}
+
+export async function transferTicket({ ticketId, destinationSessionId, reason, actorId }) {
+  return prisma.$transaction(async tx => {
+    const source = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: true } });
+    if (!source) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
+    if (source.status !== "IN_PROGRESS") throw Object.assign(new Error("ONLY_IN_PROGRESS_TICKETS_CAN_BE_TRANSFERRED"), { status: 409 });
+    if (source.sessionId === destinationSessionId) throw Object.assign(new Error("DESTINATION_SESSION_MUST_BE_DIFFERENT"), { status: 400 });
+    const rows = await tx.$queryRaw`SELECT id, status FROM "QueueSession" WHERE id = ${destinationSessionId} FOR UPDATE`;
+    const destination = rows[0];
+    if (!destination || destination.status !== "OPEN") throw Object.assign(new Error("DESTINATION_SESSION_NOT_OPEN"), { status: 409 });
+    const updatedSource = await tx.queueTicket.update({ where: { id: source.id }, data: { status: "TRANSFERRED", transferReason: reason } });
+    const session = await tx.queueSession.update({ where: { id: destinationSessionId }, data: { lastNumber: { increment: 1 } } });
+    const target = await tx.queueTicket.create({
+      data: { sessionId: destinationSessionId, visitId: source.visitId, sequence: session.lastNumber, transferFromId: source.id, transferReason: reason }
+    });
+    await tx.queueStatusHistory.createMany({ data: [
+      { ticketId: source.id, fromState: "IN_PROGRESS", toState: "TRANSFERRED", reason, actorId },
+      { ticketId: target.id, toState: "WAITING", reason: `Transferred from ticket ${source.id}`, actorId }
+    ] });
+    await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_TRANSFERRED", entityType: "QueueTicket", entityId: source.id, metadata: { destinationTicketId: target.id, destinationSessionId, reason } } });
+    return { source: updatedSource, destination: target };
+  }, { isolationLevel: "Serializable" });
 }

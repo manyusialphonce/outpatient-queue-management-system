@@ -2,7 +2,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../db.js";
 import { allowRoles, requireAuth } from "../middleware/auth.js";
-import { changeTicketStatus, issueTicket } from "../services/queue.js";
+import { changeTicketStatus, issueTicket, transferTicket } from "../services/queue.js";
 
 const router = Router();
 router.use(requireAuth);
@@ -65,14 +65,12 @@ router.get("/sessions/:sessionId/tickets", allowRoles("RECEPTIONIST", "DOCTOR", 
   try {
     const session = await prisma.queueSession.findUnique({ where: { id: req.params.sessionId } });
     if (!session) return res.status(404).json({ error: "SESSION_NOT_FOUND" });
-    const role = req.session.user.role;
-    if (role === "DOCTOR") {
+    if (req.session.user.role === "DOCTOR") {
       const assignment = await prisma.doctorAssignment.findFirst({ where: { userId: req.session.user.id, departmentId: session.departmentId, active: true } });
       if (!assignment) return res.status(403).json({ error: "DEPARTMENT_SCOPE_REQUIRED" });
     }
     const tickets = await prisma.queueTicket.findMany({
-      where: { sessionId: session.id },
-      orderBy: [{ priority: "desc" }, { sequence: "asc" }],
+      where: { sessionId: session.id }, orderBy: [{ priority: "desc" }, { sequence: "asc" }],
       select: { id: true, sequence: true, status: true, priority: true, calledAt: true, startedAt: true, completedAt: true }
     });
     res.json({ data: tickets });
@@ -93,6 +91,24 @@ router.patch("/tickets/:ticketId/status", allowRoles("DOCTOR", "HOSPITAL_ADMIN")
     }
     const updated = await changeTicketStatus({ ticketId: ticket.id, nextStatus: input.status, actorId: req.session.user.id, reason: input.reason });
     res.json({ data: updated });
+  } catch (error) { next(error); }
+});
+
+router.post("/tickets/:ticketId/transfer", allowRoles("DOCTOR", "HOSPITAL_ADMIN"), async (req, res, next) => {
+  try {
+    const input = z.object({ destinationSessionId: z.string().min(1), reason: z.string().trim().min(3).max(500) }).parse(req.body);
+    const source = await prisma.queueTicket.findUnique({ where: { id: req.params.ticketId }, include: { session: true } });
+    if (!source) return res.status(404).json({ error: "TICKET_NOT_FOUND" });
+    if (req.session.user.role === "DOCTOR") {
+      const ids = [source.session.departmentId];
+      const destination = await prisma.queueSession.findUnique({ where: { id: input.destinationSessionId } });
+      if (!destination) return res.status(404).json({ error: "DESTINATION_SESSION_NOT_FOUND" });
+      ids.push(destination.departmentId);
+      const assignments = await prisma.doctorAssignment.findMany({ where: { userId: req.session.user.id, departmentId: { in: ids }, active: true } });
+      if (new Set(assignments.map(item => item.departmentId)).size !== ids.length) return res.status(403).json({ error: "DEPARTMENT_SCOPE_REQUIRED" });
+    }
+    const result = await transferTicket({ ticketId: source.id, ...input, actorId: req.session.user.id });
+    res.status(201).json({ data: result });
   } catch (error) { next(error); }
 });
 export default router;
