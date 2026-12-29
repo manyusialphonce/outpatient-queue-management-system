@@ -18,4 +18,11 @@ test("in-progress tickets can be paused or completed", () => {
   assert.ok(transitions.IN_PROGRESS.includes("PAUSED"));
   assert.ok(transitions.IN_PROGRESS.includes("COMPLETED"));
 });
+test("only in-progress tickets can be transferred", () => {
+  assert.ok(transitions.IN_PROGRESS.includes("TRANSFERRED"));
+  for (const state of Object.keys(transitions).filter(value => value !== "IN_PROGRESS")) {
+    assert.ok(!transitions[state].includes("TRANSFERRED"));
+  }
+});
 test("transferred tickets are terminal", () => assert.deepEqual(transitions.TRANSFERRED, []));
+test("recalled tickets can be called again", () => assert.ok(transitions.RECALLED.includes("CALLED")));

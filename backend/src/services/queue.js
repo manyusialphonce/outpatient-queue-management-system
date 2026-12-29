@@ -27,6 +27,7 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
 
 export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason }) {
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
     const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId } });
     if (!ticket) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
     if (!transitions[ticket.status]?.includes(nextStatus)) throw Object.assign(new Error("INVALID_QUEUE_TRANSITION"), { status: 409 });
@@ -42,11 +43,12 @@ export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason
     await tx.queueStatusHistory.create({ data: { ticketId, fromState: ticket.status, toState: nextStatus, reason, actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_STATUS_CHANGED", entityType: "QueueTicket", entityId: ticketId, metadata: { from: ticket.status, to: nextStatus, reason } } });
     return updated;
-  });
+  }, { isolationLevel: "Serializable" });
 }
 
 export async function transferTicket({ ticketId, destinationSessionId, reason, actorId }) {
   return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
     const source = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: true } });
     if (!source) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
     if (source.status !== "IN_PROGRESS") throw Object.assign(new Error("ONLY_IN_PROGRESS_TICKETS_CAN_BE_TRANSFERRED"), { status: 409 });

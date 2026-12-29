@@ -10,9 +10,7 @@ import patientRouter from "./routes/patients.js";
 import appointmentRouter from "./routes/appointments.js";
 import queueRouter from "./routes/queue.js";
 
-if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) {
-  throw new Error("SESSION_SECRET must be configured with at least 32 characters");
-}
+if (!process.env.SESSION_SECRET || process.env.SESSION_SECRET.length < 32) throw new Error("SESSION_SECRET must be configured with at least 32 characters");
 if (!process.env.DATABASE_URL) throw new Error("DATABASE_URL must be configured");
 
 const PgSession = connectPgSimple(session);
@@ -38,6 +36,7 @@ app.use("/api/v1/queue", queueRouter);
 app.use((_req, res) => res.status(404).json({ error: "NOT_FOUND" }));
 app.use((error, _req, res, _next) => {
   if (error?.name === "ZodError") return res.status(400).json({ error: "VALIDATION_ERROR", details: error.issues });
+  if (error?.code === "P2002") return res.status(409).json({ error: "DUPLICATE_RESOURCE" });
   const status = Number.isInteger(error.status) ? error.status : 500;
   res.status(status).json({ error: status === 500 ? "INTERNAL_SERVER_ERROR" : error.message });
 });
