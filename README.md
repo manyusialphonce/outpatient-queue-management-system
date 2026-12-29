@@ -1,59 +1,103 @@
 # Outpatient Queue Management System (OQMS)
 
-**Version:** 1.0.0  
+**Release target:** v1.0.0  
 **Engineering standard:** MANYUSI ENGINEERING STANDARD (MES) v1.0.0  
-**Product scope:** Single-hospital outpatient operations, with an extensible modular-monolith architecture.
+**Product:** Single-hospital outpatient operations and queue coordination.
 
-OQMS coordinates outpatient arrival, registration, appointment confirmation, queue allocation, clinical queue handling, operational reporting, and public queue display. It is not an electronic medical record (EMR).
+OQMS coordinates patient registration, appointment arrival, visits, outpatient queue allocation, consultation flow, triage when a hospital-approved protocol is enabled, operational reporting and privacy-safe public queue displays. OQMS is **not an electronic medical record (EMR)** and is not a diagnostic system.
 
-## Product principles
-- PostgreSQL is the source of truth; queue numbers are allocated transactionally.
-- Authorization is enforced by the API, not by client-side role labels.
-- Patient data is minimized and excluded from public queue displays.
-- Every consequential queue transition is validated and auditable.
-- No fabricated metrics, placeholder actions presented as working, or secrets in source control.
-- Triage is feature-flagged and disabled by default pending an approved hospital protocol.
+## Role workspaces
 
-## v1.0.0 roles
-- RECEPTIONIST — patient registration, appointment arrival, check-in, ticket issue and permitted corrections.
-- DOCTOR — assigned clinical queue actions only.
-- HOSPITAL_ADMIN — hospital operations and controlled overrides.
-- SUPER_ADMIN — platform administration; no automatic access to patient records.
-- TRIAGE_NURSE — triage workflow only when the feature is explicitly enabled.
-- PUBLIC_DISPLAY — restricted read-only device identity, not a human account role.
-
-## Queue lifecycle
-Registration → Check-in → (optional approved triage) → Queue allocation → Waiting → Called → In progress → Completed / Transferred.
-
-Ticket states: WAITING, CALLED, IN_PROGRESS, PAUSED, COMPLETED, NO_SHOW, RECALLED, SKIPPED, CANCELLED, TRANSFERRED, ON_HOLD.
-
-Queue sequence allocation must use PostgreSQL transaction/locking and a unique constraint on (sessionId, sequence). Transfers preserve the source ticket and create a linked destination ticket.
+- **SUPER_ADMIN:** platform governance, account access and audit activity; no automatic patient-record access.
+- **HOSPITAL_ADMIN:** departments, rooms, staff, queue sessions, reports, public display devices and hospital audit.
+- **RECEPTIONIST:** patient registration/search, appointment creation, arrival confirmation, walk-in visits and ticket issue.
+- **DOCTOR:** assigned-department queue worklist, call/start/pause/complete/no-show and controlled transfer.
+- **TRIAGE_NURSE:** protocol-governed assessment only when `TRIAGE_ENABLED=true`; disabled by default.
+- **PUBLIC DISPLAY:** device-token authenticated read-only TV view. Shows ticket numbers, room and announcements only, never patient names or contact details.
 
 ## Technology
-- Frontend: React, Vite, JavaScript ES modules, Tailwind CSS, React Router, Lucide, Recharts.
-- Backend: Node.js LTS, Express, JavaScript ES modules, Zod, Socket.IO.
-- Data: PostgreSQL and Prisma migrations.
-- Quality: Vitest, Supertest, Playwright, ESLint and Prettier.
 
-## Repository layout
+React 19, Vite, Tailwind CSS 4, Node.js 22 LTS, Express 5, Zod, Argon2id, PostgreSQL 17, Prisma 6, Socket.IO, Vitest/Node test runner and Playwright (planned E2E coverage).
+
+## Repository structure
+
 ```
-frontend/       React application and role-specific dashboards
-backend/        Express API, Prisma schema, migrations and tests
-docs/           architecture, API, security and operational documentation
-infra/          deployment configuration
+frontend/                         React application and role workspaces
+backend/                          Express API, Prisma schema, migrations and tests
+backend/prisma/migrations/        Versioned PostgreSQL migrations
+docs/                             Architecture, API, security and release status
+infra/                            Docker, Nginx reverse proxy, backup and restore
+.github/workflows/                Continuous integration
 ```
 
-## Development
-Copy `.env.example` to local `.env` files and provide environment-specific values. Never commit credentials, patient records, database dumps, session secrets, or real production data.
+## Docker deployment (Ubuntu / Linux)
 
-The project is being implemented in verified increments. See [Implementation status](docs/IMPLEMENTATION_STATUS.md) and [Architecture](docs/ARCHITECTURE.md).
+1. Install Docker Engine and the Docker Compose plugin.
+2. Copy `.env.example` to `.env` in the repository root.
+3. Replace all placeholder passwords and secrets. Keep `TRIAGE_ENABLED=false`.
+4. Start the stack:
 
-## Local setup
-Requirements: Node.js LTS, npm, PostgreSQL.
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml up -d --build
+```
 
-1. Install dependencies in `backend/` and `frontend/`.
-2. Configure the backend environment from `.env.example`.
-3. Run Prisma generation and migrations after configuring PostgreSQL.
-4. Start the API and Vite development server.
+5. Provision the initial administrator once. Set bootstrap values in the protected deployment `.env`, then run:
 
-Exact scripts and environment requirements will be documented alongside each implemented module.
+```bash
+docker compose --env-file .env -f infra/docker-compose.yml exec backend npm run admin:create
+```
+
+6. Remove the bootstrap password from `.env` after provisioning and restart the backend.
+7. Check `http://localhost:8080/api/v1/health`.
+
+TLS must be provided by a trusted HTTPS reverse proxy/load balancer for production. Do not expose plain HTTP directly to the public internet.
+
+## Local development (Ubuntu / Windows)
+
+Requirements: Node.js 22 LTS, npm and PostgreSQL 17.
+
+1. Copy `backend/.env.example` to `backend/.env`.
+2. Set `DATABASE_URL`, a unique `SESSION_SECRET` (32+ characters), and `CORS_ORIGIN=http://localhost:5173`.
+3. Keep `TRIAGE_ENABLED=false` unless an approved hospital protocol exists.
+4. Initialise and start the backend:
+
+```bash
+cd backend
+npm install
+npx prisma validate
+npx prisma generate
+npx prisma migrate deploy
+npm run admin:create
+npm run dev
+```
+
+Set `BOOTSTRAP_EMAIL`, `BOOTSTRAP_NAME` and a strong `BOOTSTRAP_PASSWORD` (14+ characters) before running `npm run admin:create`. The script refuses to overwrite an existing account. Remove the bootstrap password after provisioning.
+
+5. In a second terminal:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open the Vite URL shown in the terminal. Vite proxies `/api` and `/socket.io` to `http://localhost:4000`.
+
+## Queue safety
+
+- PostgreSQL row locks and unique `(sessionId, sequence)` protect queue numbering under concurrency.
+- A visit must belong to the queue session's department.
+- Duplicate active tickets for the same visit/session are rejected.
+- Ticket transitions are validated and audited; reasons are required for no-show, skipped, cancelled and on-hold states.
+- Transfers preserve the source ticket and create a linked destination ticket in an open session.
+- Public display payloads exclude patient identifiers.
+
+## CI
+
+GitHub Actions validates Prisma, generates the client, deploys the initial migration to a temporary PostgreSQL 17 service, runs backend tests and builds the frontend.
+
+See [Implementation status](docs/IMPLEMENTATION_STATUS.md), [Architecture](docs/ARCHITECTURE.md), [API reference](docs/API_REFERENCE.md), [Security](docs/SECURITY.md) and [Operations](docs/OPERATIONS.md).
+
+## Release warning
+
+A green build is not proof of clinical production readiness. Complete the outstanding RBAC/IDOR and CSRF review, API and browser end-to-end tests, backup/restore drill, monitoring and incident-response runbooks, hospital protocol sign-off, privacy review and operational acceptance before using real patient data.

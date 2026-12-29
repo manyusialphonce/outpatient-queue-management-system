@@ -7,7 +7,7 @@ router.use(requireAuth, allowRoles("RECEPTIONIST", "HOSPITAL_ADMIN"));
 const patientInput = z.object({
   patientNo: z.string().trim().min(2).max(32),
   fullName: z.string().trim().min(2).max(160),
-  dateOfBirth: z.coerce.date().optional(),
+  dateOfBirth: z.preprocess(value => value === "" ? undefined : value, z.coerce.date().optional()),
   sex: z.enum(["FEMALE", "MALE", "OTHER", "UNSPECIFIED"]).optional(),
   phone: z.string().trim().max(32).optional()
 });

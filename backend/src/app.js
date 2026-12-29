@@ -18,6 +18,7 @@ if(!process.env.SESSION_SECRET||process.env.SESSION_SECRET.length<32)throw new E
 if(!process.env.DATABASE_URL)throw new Error("DATABASE_URL must be configured");
 const PgSession=connectPgSimple(session);
 export const app=express();
+app.set("trust proxy",1);
 app.disable("x-powered-by");
 app.use(helmet());
 const allowedOrigins=(process.env.CORS_ORIGIN||"http://localhost:5173").split(",").map(value=>value.trim());

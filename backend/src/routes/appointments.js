@@ -71,4 +71,20 @@ router.post("/walk-in/visits", async (req, res, next) => {
     res.status(201).json({ data: visit });
   } catch (error) { next(error); }
 });
+
+router.patch("/:appointmentId/status",async(req,res,next)=>{
+ try{
+  const {status,reason}=z.object({status:z.enum(["CANCELLED","NO_SHOW"]),reason:z.string().trim().min(3).max(500)}).parse(req.body);
+  const data=await prisma.$transaction(async tx=>{
+   await tx.$queryRaw`SELECT id FROM "Appointment" WHERE id = ${req.params.appointmentId} FOR UPDATE`;
+   const current=await tx.appointment.findUnique({where:{id:req.params.appointmentId}});
+   if(!current)throw Object.assign(new Error("APPOINTMENT_NOT_FOUND"),{status:404});
+   if(current.status!=="SCHEDULED")throw Object.assign(new Error("APPOINTMENT_STATUS_NOT_ELIGIBLE"),{status:409});
+   const updated=await tx.appointment.update({where:{id:current.id},data:{status}});
+   await tx.auditLog.create({data:{actorId:req.session.user.id,action:"APPOINTMENT_"+status,entityType:"Appointment",entityId:current.id,metadata:{reason}}});
+   return updated;
+  });
+  res.json({data});
+ }catch(error){next(error);}
+});
 export default router;

@@ -9,7 +9,7 @@ router.use(requireAuth);
 
 router.post("/sessions", allowRoles("HOSPITAL_ADMIN"), async (req, res, next) => {
   try {
-    const input = z.object({ departmentId: z.string().min(1), roomId: z.string().min(1).optional() }).parse(req.body);
+    const input = z.object({ departmentId: z.string().min(1), roomId: z.preprocess(value => value === "" ? undefined : value, z.string().min(1).optional()) }).parse(req.body);
     const department = await prisma.department.findFirst({ where: { id: input.departmentId, active: true } });
     if (!department) return res.status(404).json({ error: "ACTIVE_DEPARTMENT_NOT_FOUND" });
     if (input.roomId) {

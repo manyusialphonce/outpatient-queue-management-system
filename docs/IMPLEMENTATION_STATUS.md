@@ -1,25 +1,54 @@
 # Implementation Status — OQMS v1.0.0
 
-**Release state: IN DEVELOPMENT — NOT APPROVED FOR CLINICAL PRODUCTION.**
+**Release state: IN DEVELOPMENT — NOT YET APPROVED FOR CLINICAL PRODUCTION.**
 
-| Capability | Current state | Completion evidence still required |
+## Implemented foundation
+
+| Capability | Status | Evidence |
 |---|---|---|
-| React/Vite app foundation | PARTIAL | Complete role-specific screens, workflows and browser verification |
-| Six workspace identities | PARTIAL | Unique information architecture, authorization, workflows and responsive tests |
-| PostgreSQL data model | PARTIAL | Validate schema, migration, restore and integration tests |
-| Authentication | PARTIAL | CSRF, session revocation, password reset and security tests |
-| RBAC / IDOR prevention | PARTIAL | Full permission matrix, route-by-route object scope tests |
-| Patient registration/search | PARTIAL | Duplicate resolution, privacy review, pagination and UI |
-| Appointment arrival / walk-in | PARTIAL | Race-safe check-in, UI and API tests |
-| Queue session lifecycle | PARTIAL | Atomic state changes, UI and integration tests |
-| Queue allocation / transitions | PARTIAL | Retry policy, concurrency test against PostgreSQL and audit review |
-| Ticket transfer | PARTIAL | Verify relationship migration, authorization and concurrent transfer tests |
-| Triage | DATA MODEL ONLY | Approved hospital protocol, feature flag, nurse UI, API and audit |
-| Public display | DATA MODEL ONLY | Device registration, token rotation, privacy-safe API, realtime UI |
-| Reports / analytics | MISSING | Database-backed metrics, export authorization and tests |
-| Realtime updates | MISSING | Authenticated Socket.IO, scoped rooms and reconnect recovery |
-| Admin / staff / departments | MISSING | CRUD, permission checks, audit and validation |
-| Deployment / operations | PARTIAL | App containers, migrations, backup restore, monitoring and runbooks |
-| Automated quality gates | PARTIAL | CI green on latest commit, lint, API/integration and Playwright suites |
+| React/Vite application | PARTIAL | Authenticated role-based app, responsive layout and separate workspace navigation |
+| Six workspace experiences | PARTIAL | Super Admin, Hospital Admin, Receptionist, Doctor, Triage Nurse and Public Display entry experiences; some admin functions still need richer UI |
+| PostgreSQL / Prisma model | PARTIAL | Relational schema covers users, departments, patients, appointments, visits, queue, triage, staff shifts, notifications, public devices, announcements and audit |
+| Initial migration | PARTIAL | Versioned PostgreSQL migration; CI validates schema and deploys migration to temporary PostgreSQL |
+| Authentication | PARTIAL | Argon2id, session ID rotation, PostgreSQL session store, login throttling, logout and active-account verification |
+| RBAC / department scope | PARTIAL | Server role gates, doctor department checks and public device scope; full permission matrix and object-level IDOR audit remain |
+| Patient registration/search | PARTIAL | Receptionist/admin endpoints and UI; duplicate review/merge and E2E tests remain |
+| Appointment workflow | PARTIAL | Create/list, locked arrival confirmation, linked visit, cancellation/no-show endpoint and UI |
+| Walk-in workflow | PARTIAL | Department-bound walk-in visit and queue ticket issue UI |
+| Queue allocation | PARTIAL | PostgreSQL row lock, serializable transaction, unique session/sequence and duplicate active ticket check |
+| Queue state machine | PARTIAL | Validated transitions, row locks, required reasons and audit history |
+| Queue transfer | PARTIAL | Linked source/destination ticket transaction and department-scope checks; UI confirmation prompt needs refinement |
+| Department / room / staff administration | PARTIAL | Department, room, staff account, activation, shift and display-device API foundations |
+| Triage | PARTIAL | Protocol-gated assessment API and nurse workspace; disabled by default pending approved clinical protocol |
+| Public display | PARTIAL | One-time device token, hash-at-rest, bearer API, privacy-safe bilingual TV display and scoped Socket.IO events |
+| Reports | PARTIAL | Database aggregates and audited CSV export; PDF and richer analytics remain |
+| Real-time updates | PARTIAL | Authenticated department-scoped Socket.IO and frontend refresh events; reconnect/load testing remains |
+| Audit | PARTIAL | Key patient, appointment, queue, user, department, device and login events; coverage review remains |
+| Deployment | PARTIAL | Dockerfiles, Compose stack, Nginx reverse proxy, initial migration and encrypted backup/restore scripts; environment-specific rehearsal required |
+| Automated quality | PARTIAL | CI validates Prisma, generates client, deploys migration, runs unit tests and builds frontend; API integration and Playwright suites remain |
 
-No item is marked DONE solely because a schema model or placeholder screen exists. See the CI workflow for automated checks. Production readiness requires a hospital-approved privacy, clinical safety and operational review.
+## Verification evidence
+
+The GitHub Actions run for commit `dbeb5da1e7b69668f4f9c0c13731b6b29189d63a` passed:
+- Prisma schema validation.
+- Prisma client generation.
+- Initial migration deployment against a temporary PostgreSQL 17 service.
+- Existing backend unit tests.
+- Frontend production build.
+
+The newer commits must also pass their own CI runs. A prior CI failure was traced to malformed enum line breaks in the schema and was corrected; do not hide failed historical runs.
+
+## Outstanding release blockers
+
+1. Complete permission catalogue and route/object-level RBAC/IDOR audit.
+2. CSRF security review and automated tests; current origin/Sec-Fetch-Site guard is a baseline, not a substitute for a complete security assessment.
+3. API integration tests for authentication, appointment races, queue concurrency, transfer and admin permissions.
+4. Playwright tests for all six workspaces and critical journeys.
+5. Password reset, session revocation on account changes, and secure account recovery.
+6. Complete staff shift, announcements, notifications and role/permission administration interfaces.
+7. Backup/restore drill, monitoring, alerting, incident response and retention runbooks in the target environment.
+8. Hospital-approved triage protocol, clinical governance and staff training before enabling triage.
+9. Tanzania data-protection review and hospital/controller approval before loading real patient data.
+10. Deployment and user acceptance testing in a representative hospital environment.
+
+Do not label OQMS production-ready or load real patient data until these blockers are closed and formally accepted.
