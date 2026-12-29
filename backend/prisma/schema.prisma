@@ -147,6 +147,7 @@ model QueueSession {
   department Department @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   roomId String?
   room ConsultationRoom? @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  sessionKey String @unique
   sessionDate DateTime @default(now())
   status SessionStatus @default(OPEN)
   lastNumber Int @default(0)

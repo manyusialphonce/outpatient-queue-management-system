@@ -55,11 +55,12 @@ CREATE TABLE "ConsultationRoom" (
 CREATE UNIQUE INDEX "ConsultationRoom_departmentId_name_key" ON "ConsultationRoom"("departmentId","name");
 
 CREATE TABLE "QueueSession" (
- "id" TEXT NOT NULL, "departmentId" TEXT NOT NULL, "roomId" TEXT, "sessionDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ "id" TEXT NOT NULL, "departmentId" TEXT NOT NULL, "roomId" TEXT, "sessionKey" TEXT NOT NULL, "sessionDate" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
  "status" "SessionStatus" NOT NULL DEFAULT 'OPEN', "lastNumber" INTEGER NOT NULL DEFAULT 0,
  "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL,
  CONSTRAINT "QueueSession_pkey" PRIMARY KEY ("id")
 );
+CREATE UNIQUE INDEX "QueueSession_sessionKey_key" ON "QueueSession"("sessionKey");
 CREATE INDEX "QueueSession_departmentId_sessionDate_status_idx" ON "QueueSession"("departmentId","sessionDate","status");
 
 CREATE TABLE "QueueTicket" (
