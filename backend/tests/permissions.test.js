@@ -45,6 +45,11 @@ test("seeded role permissions are enforced by the API",async()=>{
   assert.equal(disabled.status,200);
   const revoked=await agents.RECEPTIONIST.get("/api/v1/auth/me");
   assert.equal(revoked.status,401,"deactivation should revoke the stored session");
+  const doctorUser=users.find(user=>user.role==="DOCTOR");
+  const roleChanged=await agents.SUPER_ADMIN.patch("/api/v1/admin/users/"+doctorUser.id).send({role:"RECEPTIONIST"});
+  assert.equal(roleChanged.status,200);
+  const roleSessionRevoked=await agents.DOCTOR.get("/api/v1/auth/me");
+  assert.equal(roleSessionRevoked.status,401,"role changes should revoke the stored session");
   await Promise.all(Object.values(agents).map(agent=>agent.post("/api/v1/auth/logout")));
  }finally{
   await prisma.user.deleteMany({where:{id:{in:users.map(user=>user.id)}}});
