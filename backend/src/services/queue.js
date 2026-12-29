@@ -13,7 +13,7 @@ const transitions = {
 
 export async function issueTicket({ sessionId, visitId, actorId }) {
   const result = await prisma.$transaction(async tx => {
-    const sessions = await tx.$queryRaw`SELECT id, status FROM "QueueSession" WHERE id = ${sessionId} FOR UPDATE`;
+    const sessions = await tx.$queryRaw`SELECT id, status, "departmentId" FROM "QueueSession" WHERE id = ${sessionId} FOR UPDATE`;
     const session = sessions[0];
     if (!session || session.status !== "OPEN") throw Object.assign(new Error("QUEUE_SESSION_NOT_OPEN"), { status: 409 });
     const visit = await tx.patientVisit.findUnique({ where: { id: visitId }, include: { triage: true } });
@@ -23,7 +23,7 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
     const ticket = await tx.queueTicket.create({ data: { sessionId, visitId, sequence: updated.lastNumber, priority } });
     await tx.queueStatusHistory.create({ data: { ticketId: ticket.id, toState: "WAITING", actorId } });
     await tx.auditLog.create({ data: { actorId, action: "QUEUE_TICKET_ISSUED", entityType: "QueueTicket", entityId: ticket.id } });
-    return { ticket, departmentId: session.id ? (await tx.queueSession.findUnique({ where: { id: sessionId }, select: { departmentId: true } })).departmentId : null };
+    return { ticket, departmentId: session.departmentId };
   }, { isolationLevel: "Serializable" });
   publishQueueUpdate(result.departmentId,"queue:updated",{ticketId:result.ticket.id,status:result.ticket.status});
   return result.ticket;
@@ -32,7 +32,7 @@ export async function issueTicket({ sessionId, visitId, actorId }) {
 export async function changeTicketStatus({ ticketId, nextStatus, actorId, reason }) {
   const result = await prisma.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "QueueTicket" WHERE id = ${ticketId} FOR UPDATE`;
-    const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId } });
+    const ticket = await tx.queueTicket.findUnique({ where: { id: ticketId }, include: { session: { select: { departmentId: true } } } });
     if (!ticket) throw Object.assign(new Error("TICKET_NOT_FOUND"), { status: 404 });
     if (!transitions[ticket.status]?.includes(nextStatus)) throw Object.assign(new Error("INVALID_QUEUE_TRANSITION"), { status: 409 });
     const updated = await tx.queueTicket.update({
