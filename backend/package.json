@@ -26,6 +26,7 @@
     "argon2": "^0.44.0"
   },
   "devDependencies": {
-    "prisma": "^6.19.0"
+    "prisma": "^6.19.0",
+    "supertest": "^7.1.4"
   }
 }
